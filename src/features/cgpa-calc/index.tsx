@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 import {
   createShadowRootUi,
@@ -9,25 +9,51 @@ import {
   calculateSemesterProjection,
   calculateTargetSgpa,
 } from '../../core/calculators/cgpa';
-import { getCachedTimetable } from '../../core/storage/client';
+import {
+  getCachedGradeSummary,
+  getCachedTimetable,
+  setCachedGradeSummary,
+} from '../../core/storage/client';
 import type {
   CachedCourseSummary,
+  CachedGradeSummary,
   ExtensionSettings,
 } from '../../core/storage/schema';
 import {
   parseGradeHistory,
   type ParsedGradeHistory,
 } from '../../parsers/grades';
+import {
+  createDocumentMountState,
+  mountDocumentSingleton,
+} from '../shared/mountSingleton';
 import { SensitiveValue } from '../shared/useExtensionSettings';
 
 const CGPA_SHADOW_CSS = `
+  :host {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    clear: both !important;
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
   .vh-cgpa-root {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow: visible;
     margin: 14px 0 18px;
     padding: 16px;
     border-radius: 12px;
-    border: 1px solid var(--vh-border, #30363d);
-    background: var(--vh-surface, #161b22);
-    color: var(--vh-text, #e6edf3);
+    border: 1px solid var(--vh-border, #334155);
+    background: var(--vh-surface, #1e293b);
+    color: var(--vh-text, #f1f5f9);
+    box-shadow: 0 6px 20px rgba(2, 6, 23, 0.14);
     font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     font-size: 12px;
   }
@@ -43,129 +69,270 @@ const CGPA_SHADOW_CSS = `
 
   .vh-cgpa-title {
     margin: 0;
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 700;
+    letter-spacing: -0.01em;
   }
 
   .vh-cgpa-sub {
-    margin: 2px 0 0;
-    color: var(--vh-text-muted, #9da7b3);
+    margin: 3px 0 0;
+    color: var(--vh-text-muted, #94a3b8);
+    font-size: 12px;
+  }
+
+  .vh-cgpa-baseline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    border-radius: 10px;
+    border: 1px solid var(--vh-border, #334155);
+    background: var(--vh-bg, #0f172a);
+  }
+
+  .vh-cgpa-kpis {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .vh-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .vh-kpi-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--vh-text-muted, #94a3b8);
+  }
+
+  .vh-kpi-val {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--vh-accent, #38bdf8);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .vh-source-pill {
     font-size: 11px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--vh-accent, #38bdf8);
+  }
+
+  .vh-source-pill.is-manual {
+    border-color: var(--vh-border, #334155);
+    background: var(--vh-surface-alt, #273549);
+    color: var(--vh-text-muted, #94a3b8);
   }
 
   .vh-cgpa-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
     gap: 14px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  @media (max-width: 960px) {
+    .vh-cgpa-grid {
+      grid-template-columns: 1fr;
+    }
   }
 
   .vh-cgpa-card {
-    border: 1px solid var(--vh-border, #30363d);
-    border-radius: 10px;
-    background: var(--vh-bg, #0d1117);
-    padding: 12px;
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid var(--vh-border, #334155);
+    border-radius: 11px;
+    background: var(--vh-bg, #0f172a);
+    padding: 14px;
   }
 
   .vh-cgpa-card h3 {
     margin: 0 0 10px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
   }
 
   .vh-cgpa-fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    margin-bottom: 10px;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  @media (max-width: 520px) {
+    .vh-cgpa-fields {
+      grid-template-columns: 1fr;
+    }
   }
 
   .vh-cgpa-field {
     display: flex;
     flex-direction: column;
     gap: 4px;
+    min-width: 0;
   }
 
   .vh-cgpa-field label {
     font-size: 11px;
-    color: var(--vh-text-muted, #9da7b3);
+    font-weight: 600;
+    color: var(--vh-text-muted, #94a3b8);
+  }
+
+  .vh-cgpa-field.is-primary label {
+    color: var(--vh-accent, #38bdf8);
+  }
+
+  .vh-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
   }
 
   .vh-cgpa-input {
-    padding: 5px 8px;
-    border-radius: 6px;
-    border: 1px solid var(--vh-border, #30363d);
-    background: var(--vh-surface, #161b22);
-    color: var(--vh-text, #e6edf3);
+    width: 100%;
+    min-width: 0;
+    padding: 6px 9px;
+    border-radius: 8px;
+    border: 1px solid var(--vh-border, #334155);
+    background: var(--vh-surface, #1e293b);
+    color: var(--vh-text, #f1f5f9);
     font-size: 12px;
+    font-weight: 600;
+  }
+
+  .vh-cgpa-input.is-privacy-masked {
+    letter-spacing: 0.14em;
+    color: var(--vh-text-muted, #94a3b8);
+    filter: blur(1.5px);
+    user-select: none;
+    cursor: default;
+  }
+
+  .vh-cgpa-field.is-primary .vh-cgpa-input {
+    border-color: rgba(56, 189, 248, 0.55);
+  }
+
+  .vh-cgpa-input:focus {
+    outline: 2px solid rgba(56, 189, 248, 0.4);
+    border-color: var(--vh-accent, #38bdf8);
   }
 
   .vh-cgpa-result {
-    border-radius: 8px;
-    padding: 10px;
-    border: 1px solid var(--vh-border, #30363d);
-    background: var(--vh-surface, #161b22);
+    border-radius: 10px;
+    padding: 12px;
+    border: 1px solid var(--vh-border, #334155);
+    background: var(--vh-surface, #1e293b);
   }
 
   .vh-cgpa-result.is-unreachable {
-    border-color: var(--vh-danger, #f85149);
-    background: rgba(248, 81, 73, 0.1);
+    border-color: rgba(248, 113, 113, 0.55);
+    background: rgba(248, 113, 113, 0.1);
   }
 
   .vh-cgpa-result.is-reachable,
   .vh-cgpa-result.is-already-met,
   .vh-cgpa-result.is-maintain {
-    border-color: var(--vh-success, #3fb950);
-    background: rgba(63, 185, 80, 0.08);
+    border-color: rgba(74, 222, 128, 0.5);
+    background: rgba(74, 222, 128, 0.08);
   }
 
   .vh-cgpa-big {
-    font-size: 18px;
+    font-size: 20px;
     font-weight: 800;
-    margin-top: 2px;
+    margin-top: 3px;
+    font-variant-numeric: tabular-nums;
   }
 
   .vh-cgpa-note {
-    margin-top: 4px;
+    margin-top: 5px;
     font-size: 11px;
-    color: var(--vh-text-muted, #9da7b3);
+    color: var(--vh-text-muted, #94a3b8);
   }
 
   .vh-cgpa-btn {
-    border: 1px solid var(--vh-border, #30363d);
-    background: var(--vh-surface-alt, #1f2631);
-    color: var(--vh-text, #e6edf3);
-    border-radius: 6px;
-    padding: 5px 9px;
+    border: 1px solid var(--vh-border, #334155);
+    background: var(--vh-surface-alt, #273549);
+    color: var(--vh-text, #f1f5f9);
+    border-radius: 8px;
+    padding: 6px 10px;
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
+    flex-shrink: 0;
+    transition: border-color 150ms ease, background-color 150ms ease;
   }
 
   .vh-cgpa-btn:hover {
-    border-color: var(--vh-accent, #58a6ff);
+    border-color: var(--vh-accent, #38bdf8);
+    background: rgba(56, 189, 248, 0.12);
   }
 
   .vh-slider-list {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    max-height: 300px;
-    overflow-y: auto;
-    margin-bottom: 10px;
+    max-height: none;
+    overflow: visible;
+    margin-bottom: 12px;
+    min-width: 0;
   }
 
   .vh-slider-row {
-    display: grid;
-    grid-template-columns: 1.4fr 60px 1fr 56px 26px;
-    align-items: center;
+    display: flex;
+    flex-direction: column;
     gap: 6px;
-    padding: 6px 8px;
-    border-radius: 7px;
-    border: 1px solid var(--vh-border, #30363d);
-    background: var(--vh-surface, #161b22);
+    padding: 9px 10px;
+    border-radius: 9px;
+    border: 1px solid var(--vh-border, #334155);
+    background: var(--vh-surface, #1e293b);
+    min-width: 0;
+  }
+
+  .vh-slider-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .vh-slider-bottom {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .vh-slider-cr {
+    width: 58px;
+    flex-shrink: 0;
+  }
+
+  .vh-slider-bottom input[type="range"] {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    accent-color: var(--vh-accent, #38bdf8);
+    cursor: pointer;
   }
 
   .vh-slider-label {
+    flex: 1 1 auto;
+    min-width: 0;
     font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -173,26 +340,56 @@ const CGPA_SHADOW_CSS = `
   }
 
   .vh-slider-grade {
+    width: 54px;
+    flex-shrink: 0;
     font-weight: 700;
     text-align: right;
-    color: var(--vh-accent, #58a6ff);
+    color: var(--vh-accent, #38bdf8);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   .vh-cgpa-summary-bar {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: 10px;
-    padding: 8px 10px;
-    border-radius: 8px;
-    border: 1px solid var(--vh-border, #30363d);
-    background: var(--vh-surface, #161b22);
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--vh-border, #334155);
+    background: var(--vh-surface, #1e293b);
+  }
+
+  .vh-sensitive-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
   }
 
   .vh-sensitive.is-masked {
     letter-spacing: 0.08em;
     cursor: default;
+  }
+
+  .vh-eye-btn {
+    border: 1px solid var(--vh-border, #334155);
+    background: var(--vh-surface-alt, #273549);
+    color: var(--vh-text-muted, #94a3b8);
+    border-radius: 6px;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: border-color 140ms ease, color 140ms ease;
+  }
+
+  .vh-eye-btn:hover {
+    border-color: var(--vh-accent, #38bdf8);
+    color: var(--vh-accent, #38bdf8);
   }
 `;
 
@@ -245,8 +442,99 @@ function buildInitialSliderCourses(
   }));
 }
 
+interface PrivacyPlannerFieldProps {
+  id: string;
+  label: string;
+  value: string;
+  step: string;
+  min: number;
+  max?: number;
+  privacyEnabled: boolean;
+  isPrimary?: boolean;
+  onInputValue: (val: string) => void;
+}
+
+function PrivacyPlannerField({
+  id,
+  label,
+  value,
+  step,
+  min,
+  max,
+  privacyEnabled,
+  isPrimary = false,
+  onInputValue,
+}: PrivacyPlannerFieldProps) {
+  const [revealed, setRevealed] = useState(false);
+
+  useEffect(() => {
+    if (!privacyEnabled) {
+      setRevealed(false);
+    }
+  }, [privacyEnabled]);
+
+  const masked = privacyEnabled && !revealed;
+
+  return (
+    <div className={`vh-cgpa-field ${isPrimary ? 'is-primary' : ''}`}>
+      <label htmlFor={id}>{label}</label>
+      <div className="vh-input-wrap">
+        {masked ? (
+          <input
+            id={id}
+            className="vh-cgpa-input is-privacy-masked"
+            type="text"
+            readOnly
+            value="••••"
+          />
+        ) : (
+          <input
+            id={id}
+            className="vh-cgpa-input"
+            type="number"
+            step={step}
+            min={min}
+            max={max}
+            value={value}
+            onInput={(e) =>
+              onInputValue((e.currentTarget as HTMLInputElement).value)
+            }
+          />
+        )}
+        {privacyEnabled && (
+          <button
+            type="button"
+            className="vh-eye-btn"
+            aria-label={`${revealed ? 'Hide' : 'Reveal'} ${label}`}
+            aria-pressed={revealed}
+            title={`${revealed ? 'Hide' : 'Reveal'} ${label}`}
+            onClick={() => setRevealed((prev) => !prev)}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="13"
+              height="13"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" />
+              <circle cx="12" cy="12" r="2.5" />
+              {revealed && <line x1="4" y1="4" x2="20" y2="20" />}
+            </svg>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export interface CgpaCalcPanelProps {
   gradeData: ParsedGradeHistory | null;
+  cachedGradeSummary?: CachedGradeSummary | null;
   cachedCourses?: readonly CachedCourseSummary[];
   settings: ExtensionSettings;
 }
@@ -256,21 +544,41 @@ export interface CgpaCalcPanelProps {
  */
 export function CgpaCalcPanel({
   gradeData,
+  cachedGradeSummary = null,
   cachedCourses,
   settings,
 }: CgpaCalcPanelProps) {
-  const defaultCgpa = gradeData ? gradeData.cgpa : 0;
-  const defaultDoneCredits = gradeData
-    ? gradeData.gradedCredits > 0
-      ? gradeData.gradedCredits
-      : gradeData.creditsEarned
-    : 0;
+  const baseline = gradeData
+    ? {
+        source: 'live' as const,
+        cgpa: gradeData.cgpa,
+        completedCredits:
+          gradeData.gradedCredits > 0
+            ? gradeData.gradedCredits
+            : gradeData.creditsEarned,
+        earnedCredits: gradeData.creditsEarned,
+      }
+    : cachedGradeSummary
+      ? {
+          source: 'cache' as const,
+          cgpa: cachedGradeSummary.cgpa,
+          completedCredits:
+            cachedGradeSummary.gradedCredits > 0
+              ? cachedGradeSummary.gradedCredits
+              : cachedGradeSummary.creditsEarned,
+          earnedCredits: cachedGradeSummary.creditsEarned,
+        }
+      : null;
+
+  const defaultCgpa = baseline ? baseline.cgpa : 0;
+  const defaultDoneCredits = baseline ? baseline.completedCredits : 0;
 
   const [initialCourses] = useState<SliderCourseState[]>(() =>
     buildInitialSliderCourses(cachedCourses),
   );
   const defaultNextCredits = initialCourses.reduce((sum, c) => sum + c.credits, 0);
 
+  const editedBaselineRef = useRef(false);
   const [currentCgpaStr, setCurrentCgpaStr] = useState(defaultCgpa.toFixed(2));
   const [completedCreditsStr, setCompletedCreditsStr] = useState(
     String(defaultDoneCredits),
@@ -283,6 +591,14 @@ export function CgpaCalcPanel({
   );
   const [sliderCourses, setSliderCourses] =
     useState<SliderCourseState[]>(initialCourses);
+
+  useEffect(() => {
+    if (!editedBaselineRef.current && baseline) {
+      setCurrentCgpaStr(baseline.cgpa.toFixed(2));
+      setCompletedCreditsStr(String(baseline.completedCredits));
+      setTargetCgpaStr(Math.min(10, baseline.cgpa + 0.5).toFixed(2));
+    }
+  }, [baseline?.cgpa, baseline?.completedCredits]);
 
   const privacyEnabled = settings.features.privacyMode;
   const allowPeek = settings.privacyPeek;
@@ -332,6 +648,7 @@ export function CgpaCalcPanel({
   }
 
   const resetToParsed = () => {
+    editedBaselineRef.current = false;
     setCurrentCgpaStr(defaultCgpa.toFixed(2));
     setCompletedCreditsStr(String(defaultDoneCredits));
   };
@@ -354,30 +671,52 @@ export function CgpaCalcPanel({
         <div>
           <h2 className="vh-cgpa-title">CGPA &amp; Target CGPA Calculator</h2>
           <p className="vh-cgpa-sub">
-            {gradeData ? (
-              <>
-                Parsed CGPA:{' '}
-                <SensitiveValue
-                  value={gradeData.cgpa.toFixed(2)}
-                  privacyEnabled={privacyEnabled}
-                  allowPeek={allowPeek}
-                />{' '}
-                •{' '}
-                <SensitiveValue
-                  value={`${defaultDoneCredits} graded cr (${gradeData.creditsEarned} earned)`}
-                  privacyEnabled={privacyEnabled}
-                  allowPeek={allowPeek}
-                />
-              </>
-            ) : (
-              'Manual mode (no completed grade summary detected yet)'
-            )}
+            Plan your Expected / Target CGPA for next semester or simulate grades per course.
           </p>
         </div>
 
-        {gradeData && (
+        <span
+          className={`vh-source-pill ${baseline ? 'is-synced' : 'is-manual'}`}
+        >
+          {baseline?.source === 'live'
+            ? 'Pulled from Grade History'
+            : baseline?.source === 'cache'
+              ? 'Pre-filled from Grade History Cache'
+              : 'Manual Entry — visit Grade History once to auto-fill'}
+        </span>
+      </div>
+
+      <div className="vh-cgpa-baseline">
+        <div className="vh-cgpa-kpis">
+          <div className="vh-kpi">
+            <span className="vh-kpi-label">Pulled Current CGPA</span>
+            <span className="vh-kpi-val" data-testid="pulled-cgpa">
+              <SensitiveValue
+                value={defaultCgpa.toFixed(2)}
+                privacyEnabled={privacyEnabled}
+                allowPeek={allowPeek}
+              />
+            </span>
+          </div>
+          <div className="vh-kpi">
+            <span className="vh-kpi-label">Completed Credits</span>
+            <span className="vh-kpi-val" data-testid="pulled-credits">
+              <SensitiveValue
+                value={
+                  baseline && baseline.earnedCredits !== baseline.completedCredits
+                    ? `${defaultDoneCredits} graded (${baseline.earnedCredits} earned)`
+                    : `${defaultDoneCredits} cr`
+                }
+                privacyEnabled={privacyEnabled}
+                allowPeek={allowPeek}
+              />
+            </span>
+          </div>
+        </div>
+
+        {baseline && (
           <button type="button" className="vh-cgpa-btn" onClick={resetToParsed}>
-            Reset to Parsed
+            Reset to Pulled
           </button>
         )}
       </div>
@@ -386,56 +725,19 @@ export function CgpaCalcPanel({
         <div className="vh-cgpa-card">
           <h3>Target CGPA Planner</h3>
           <div className="vh-cgpa-fields">
-            <div className="vh-cgpa-field">
-              <label htmlFor="vh-curr-cgpa">Current CGPA</label>
-              <input
-                id="vh-curr-cgpa"
-                className="vh-cgpa-input"
-                type="number"
-                step="0.01"
-                min={0}
-                max={10}
-                value={currentCgpaStr}
-                onInput={(e) =>
-                  setCurrentCgpaStr((e.currentTarget as HTMLInputElement).value)
-                }
-              />
-            </div>
+            <PrivacyPlannerField
+              id="vh-target-cgpa"
+              label="Expected / Target CGPA"
+              value={targetCgpaStr}
+              step="0.01"
+              min={0}
+              max={10}
+              privacyEnabled={privacyEnabled}
+              isPrimary
+              onInputValue={setTargetCgpaStr}
+            />
 
-            <div className="vh-cgpa-field">
-              <label htmlFor="vh-done-credits">Completed Credits</label>
-              <input
-                id="vh-done-credits"
-                className="vh-cgpa-input"
-                type="number"
-                step="0.5"
-                min={0}
-                value={completedCreditsStr}
-                onInput={(e) =>
-                  setCompletedCreditsStr(
-                    (e.currentTarget as HTMLInputElement).value,
-                  )
-                }
-              />
-            </div>
-
-            <div className="vh-cgpa-field">
-              <label htmlFor="vh-target-cgpa">Target CGPA</label>
-              <input
-                id="vh-target-cgpa"
-                className="vh-cgpa-input"
-                type="number"
-                step="0.01"
-                min={0}
-                max={10}
-                value={targetCgpaStr}
-                onInput={(e) =>
-                  setTargetCgpaStr((e.currentTarget as HTMLInputElement).value)
-                }
-              />
-            </div>
-
-            <div className="vh-cgpa-field">
+            <div className="vh-cgpa-field is-primary">
               <label htmlFor="vh-next-credits">Next Sem Credits</label>
               <input
                 id="vh-next-credits"
@@ -449,6 +751,33 @@ export function CgpaCalcPanel({
                 }
               />
             </div>
+
+            <PrivacyPlannerField
+              id="vh-curr-cgpa"
+              label="Current CGPA"
+              value={currentCgpaStr}
+              step="0.01"
+              min={0}
+              max={10}
+              privacyEnabled={privacyEnabled}
+              onInputValue={(val) => {
+                editedBaselineRef.current = true;
+                setCurrentCgpaStr(val);
+              }}
+            />
+
+            <PrivacyPlannerField
+              id="vh-done-credits"
+              label="Completed Credits"
+              value={completedCreditsStr}
+              step="0.5"
+              min={0}
+              privacyEnabled={privacyEnabled}
+              onInputValue={(val) => {
+                editedBaselineRef.current = true;
+                setCompletedCreditsStr(val);
+              }}
+            />
           </div>
 
           {!targetResult.ok ? (
@@ -516,61 +845,65 @@ export function CgpaCalcPanel({
                   className="vh-slider-row"
                   data-testid={`slider-course-${course.id}`}
                 >
-                  <span className="vh-slider-label" title={course.label}>
-                    {course.label}
-                  </span>
-                  <input
-                    aria-label={`${course.label} credits`}
-                    className="vh-cgpa-input"
-                    type="number"
-                    min={0}
-                    max={20}
-                    step={0.5}
-                    value={course.credits}
-                    onInput={(e) => {
-                      const val = Number((e.currentTarget as HTMLInputElement).value);
-                      if (Number.isFinite(val) && val >= 0) {
+                  <div className="vh-slider-top">
+                    <span className="vh-slider-label" title={course.label}>
+                      {course.label}
+                    </span>
+                    <input
+                      aria-label={`${course.label} credits`}
+                      className="vh-cgpa-input vh-slider-cr"
+                      type="number"
+                      min={0}
+                      max={20}
+                      step={0.5}
+                      value={course.credits}
+                      onInput={(e) => {
+                        const val = Number((e.currentTarget as HTMLInputElement).value);
+                        if (Number.isFinite(val) && val >= 0) {
+                          setSliderCourses((prev) =>
+                            prev.map((item) =>
+                              item.id === course.id
+                                ? { ...item, credits: val }
+                                : item,
+                            ),
+                          );
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="vh-cgpa-btn"
+                      aria-label={`Remove ${course.label}`}
+                      onClick={() =>
+                        setSliderCourses((prev) =>
+                          prev.filter((item) => item.id !== course.id),
+                        )
+                      }
+                    >
+                      ×
+                    </button>
+                  </div>
+                  <div className="vh-slider-bottom">
+                    <input
+                      aria-label={`${course.label} grade`}
+                      type="range"
+                      min={0}
+                      max={GRADE_SLIDER_STEPS.length - 1}
+                      step={1}
+                      value={course.gradeIdx}
+                      onInput={(e) => {
+                        const idx = Number((e.currentTarget as HTMLInputElement).value);
                         setSliderCourses((prev) =>
                           prev.map((item) =>
-                            item.id === course.id
-                              ? { ...item, credits: val }
-                              : item,
+                            item.id === course.id ? { ...item, gradeIdx: idx } : item,
                           ),
                         );
-                      }
-                    }}
-                  />
-                  <input
-                    aria-label={`${course.label} grade`}
-                    type="range"
-                    min={0}
-                    max={GRADE_SLIDER_STEPS.length - 1}
-                    step={1}
-                    value={course.gradeIdx}
-                    onInput={(e) => {
-                      const idx = Number((e.currentTarget as HTMLInputElement).value);
-                      setSliderCourses((prev) =>
-                        prev.map((item) =>
-                          item.id === course.id ? { ...item, gradeIdx: idx } : item,
-                        ),
-                      );
-                    }}
-                  />
-                  <span className="vh-slider-grade">
-                    {step.letter} ({step.points})
-                  </span>
-                  <button
-                    type="button"
-                    className="vh-cgpa-btn"
-                    aria-label={`Remove ${course.label}`}
-                    onClick={() =>
-                      setSliderCourses((prev) =>
-                        prev.filter((item) => item.id !== course.id),
-                      )
-                    }
-                  >
-                    ×
-                  </button>
+                      }}
+                    />
+                    <span className="vh-slider-grade">
+                      {step.letter} ({step.points})
+                    </span>
+                  </div>
                 </div>
               );
             })}
@@ -607,78 +940,128 @@ export function CgpaCalcPanel({
 export interface CgpaCalcMountHandle {
   update: (nextSettings: ExtensionSettings) => void;
   unmount: () => void;
+  isConnected: () => boolean;
 }
 
+const cgpaMountState = createDocumentMountState();
+
 /**
- * Mount CGPA & Target CGPA Calculator inside Shadow DOM on Grade History page.
- * Returns null cleanly if #studentGradeView is absent.
+ * Mount CGPA & Target CGPA Calculator inside Shadow DOM on Grade History / Grades pages.
+ * Persists parsed CGPA & credits locally so Grades stays pre-filled before selecting a semester.
+ * Serialized per Document so rapid route re-evaluations never stack duplicates.
+ * Returns null cleanly if neither #studentGradeView nor CGPA Details exists.
  */
-export async function mountCgpaCalcUi(
+export function mountCgpaCalcUi(
   ctx: ContentScriptContext,
   doc: Document,
   initialSettings: ExtensionSettings,
 ): Promise<CgpaCalcMountHandle | null> {
-  const parsed = parseGradeHistory(doc);
-  if (!parsed.ok && parsed.reason === 'grade-history-not-found') {
-    return null;
-  }
-
-  const form = doc.querySelector('#studentGradeView');
-  const anchor = form?.querySelector('.box') ?? form;
-  if (!anchor) {
-    return null;
-  }
-
-  const cached = await getCachedTimetable();
-  const gradeData = parsed.ok ? parsed.data : null;
-
-  let latestSettings = initialSettings;
-  let rootContainer: HTMLElement | null = null;
-
-  const renderPanel = () => {
-    if (!rootContainer) {
-      return;
-    }
-    render(
-      <CgpaCalcPanel
-        gradeData={gradeData}
-        cachedCourses={cached?.courses}
-        settings={latestSettings}
-      />,
-      rootContainer,
-    );
-  };
-
-  const ui: ShadowRootContentScriptUi<HTMLElement> = await createShadowRootUi(ctx, {
-    name: 'vtop-helper-cgpa-calc',
-    position: 'inline',
-    anchor,
-    append: anchor === form ? 'last' : 'before',
-    css: CGPA_SHADOW_CSS,
-    isolateEvents: true,
-    onMount(container, _shadow, shadowHost) {
-      shadowHost.dataset.vtopHelperHost = 'true';
-      rootContainer = container;
-      renderPanel();
-      return container;
-    },
-    onRemove(container) {
-      if (container) {
-        render(null, container);
+  return mountDocumentSingleton(
+    cgpaMountState,
+    'vtop-helper-cgpa-calc',
+    ctx,
+    doc,
+    async (isStale) => {
+      const parsed = parseGradeHistory(doc);
+      if (!parsed.ok && parsed.reason === 'grade-history-not-found') {
+        return null;
       }
-      rootContainer = null;
-    },
-  });
 
-  ui.mount();
+      const form = doc.querySelector('#studentGradeView');
+      const mainSection =
+        doc.querySelector('#main-section') ??
+        doc.querySelector('#core-container') ??
+        doc.body;
+      const anchor =
+        form?.querySelector('.box') ??
+        form ??
+        mainSection?.querySelector('.box') ??
+        mainSection;
+      if (!anchor) {
+        return null;
+      }
 
-  return {
-    update: (nextSettings) => {
-      latestSettings = nextSettings;
-      renderPanel();
+      const gradeData = parsed.ok ? parsed.data : null;
+      if (gradeData) {
+        const completedGradedCredits =
+          gradeData.gradedCredits > 0 ? gradeData.gradedCredits : gradeData.creditsEarned;
+        await setCachedGradeSummary({
+          cgpa: gradeData.cgpa,
+          creditsRegistered: gradeData.creditsRegistered,
+          creditsEarned: gradeData.creditsEarned,
+          gradedCredits: completedGradedCredits,
+          updatedAt: Date.now(),
+        });
+      }
+
+      if (isStale()) {
+        return null;
+      }
+
+      const [cached, cachedGradeSummary] = await Promise.all([
+        getCachedTimetable(),
+        gradeData ? Promise.resolve(null) : getCachedGradeSummary(),
+      ]);
+
+      if (isStale()) {
+        return null;
+      }
+
+      let latestSettings = initialSettings;
+      let rootContainer: HTMLElement | null = null;
+      let hostEl: HTMLElement | null = null;
+
+      const renderPanel = () => {
+        if (!rootContainer) {
+          return;
+        }
+        render(
+          <CgpaCalcPanel
+            gradeData={gradeData}
+            cachedGradeSummary={cachedGradeSummary}
+            cachedCourses={cached?.courses}
+            settings={latestSettings}
+          />,
+          rootContainer,
+        );
+      };
+
+      const ui: ShadowRootContentScriptUi<HTMLElement> = await createShadowRootUi(ctx, {
+        name: 'vtop-helper-cgpa-calc',
+        position: 'inline',
+        anchor,
+        append: anchor === form || anchor === mainSection ? 'last' : 'before',
+        css: CGPA_SHADOW_CSS,
+        isolateEvents: true,
+        onMount(container, _shadow, shadowHost) {
+          shadowHost.dataset.vtopHelperHost = 'true';
+          hostEl = shadowHost;
+          rootContainer = container;
+          renderPanel();
+          return container;
+        },
+        onRemove(container) {
+          if (container) {
+            render(null, container);
+          }
+          rootContainer = null;
+          hostEl = null;
+        },
+      });
+
+      if (isStale()) {
+        return null;
+      }
+
+      return {
+        mount: () => ui.mount(),
+        remove: () => ui.remove(),
+        isConnected: () => hostEl?.isConnected ?? false,
+        update: (nextSettings) => {
+          latestSettings = nextSettings;
+          renderPanel();
+        },
+      };
     },
-    unmount: () => {
-      ui.remove();
-    },
-  };
+  );
 }

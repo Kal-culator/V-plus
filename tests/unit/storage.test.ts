@@ -2,13 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import {
   DEFAULT_SETTINGS,
+  type CachedGradeSummary,
   type CachedTimetable,
   type FeatureKey,
 } from '../../src/core/storage/schema';
 import {
+  getCachedGradeSummary,
   getCachedTimetable,
   getSettings,
   readEarlyPaintMirrors,
+  setCachedGradeSummary,
   setCachedTimetable,
   setFeatureEnabled,
   syncEarlyPaintMirrors,
@@ -106,6 +109,24 @@ describe('storage schema and client', () => {
 
     await setCachedTimetable(payload);
     expect(await getCachedTimetable()).toEqual(payload);
+  });
+
+  it('persists and retrieves cached grade summary in chrome.storage.local', async () => {
+    expect(await getCachedGradeSummary()).toBeNull();
+
+    const summary: CachedGradeSummary = {
+      cgpa: 7.53,
+      creditsRegistered: 42,
+      creditsEarned: 42,
+      gradedCredits: 40,
+      updatedAt: 1733660000000,
+    };
+
+    await setCachedGradeSummary(summary);
+    expect(await getCachedGradeSummary()).toEqual(summary);
+
+    await setCachedGradeSummary(null);
+    expect(await getCachedGradeSummary()).toBeNull();
   });
 
   it('preserves all concurrent updateSettings patches without lost writes', async () => {

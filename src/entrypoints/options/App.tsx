@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import {
+  getCachedGradeSummary,
   getCachedTimetable,
+  setCachedGradeSummary,
   setCachedTimetable,
 } from '../../core/storage/client';
 import {
@@ -12,16 +14,25 @@ import {
 export function OptionsApp() {
   const { settings, toggleFeature, patchSettings } = useExtensionSettings();
   const [hasCachedTimetable, setHasCachedTimetable] = useState(false);
+  const [hasCachedGradeSummary, setHasCachedGradeSummary] = useState(false);
 
   useEffect(() => {
     void getCachedTimetable().then((cached) => {
       setHasCachedTimetable(cached !== null);
+    });
+    void getCachedGradeSummary().then((cached) => {
+      setHasCachedGradeSummary(cached !== null);
     });
   }, []);
 
   const clearTimetableCache = async () => {
     await setCachedTimetable(null);
     setHasCachedTimetable(false);
+  };
+
+  const clearGradeCache = async () => {
+    await setCachedGradeSummary(null);
+    setHasCachedGradeSummary(false);
   };
 
   return (
@@ -111,6 +122,23 @@ export function OptionsApp() {
             }}
           >
             Clear Cached Timetable
+          </button>
+        </div>
+
+        <div className="vh-field-row">
+          <span>
+            CGPA Summary Cache:{' '}
+            {hasCachedGradeSummary ? 'Cached locally' : 'Empty'}
+          </span>
+          <button
+            type="button"
+            className="vh-btn vh-btn-danger"
+            disabled={!hasCachedGradeSummary}
+            onClick={() => {
+              void clearGradeCache();
+            }}
+          >
+            Clear Cached CGPA
           </button>
         </div>
       </section>

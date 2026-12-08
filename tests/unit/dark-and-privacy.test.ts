@@ -1,11 +1,15 @@
-import { describe, expect, it } from 'vitest';
-import { createVitapAdapter, type VitapSelectorMap } from '../../src/adapters/vitap';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createVitapAdapter, vitapAdapter, type VitapSelectorMap } from '../../src/adapters/vitap';
+import { startVtopRouter } from '../../src/core/router';
 import { applyDarkMode } from '../../src/features/dark-mode';
 import {
   applyEarlyPrivacyAttributes,
   applyPrivacyMode,
   maskSensitiveValue,
 } from '../../src/features/privacy-mode';
+import { parseGradeHistory } from '../../src/parsers/grades';
+import gradeHistoryHtml from '../fixtures/grade-history.html?raw';
+import marksHtml from '../fixtures/marks.html?raw';
 
 function makeDoc(html = '<html><head></head><body></body></html>'): Document {
   return new DOMParser().parseFromString(html, 'text/html');
@@ -18,6 +22,7 @@ const PRIVACY_SELECTORS: VitapSelectorMap = {
   logoutTriggerSelector: null,
   logoutFormSelector: null,
   navTriggers: {
+    timetable: null,
     marks: null,
     grades: null,
     attendance: null,
@@ -57,6 +62,43 @@ describe('dark mode foundation', () => {
     // Disabling removes the attribute cleanly so native VTOP styles remain intact.
     applyDarkMode(doc, false);
     expect(doc.documentElement.dataset.vtopDark).toBeUndefined();
+  });
+
+  it('uses cohesive deep slate tokens and themes #vtopHeader, white cards, and dark headings', () => {
+    const doc = makeDoc();
+    applyDarkMode(doc, true);
+    const css =
+      doc.querySelector('style[data-vtop-helper-style="dark"]')?.textContent ?? '';
+
+    expect(css).toContain('--vh-bg: #0f172a');
+    expect(css).toContain('--vh-surface: #1e293b');
+    expect(css).toContain('--vh-border: #334155');
+    expect(css).toContain('--vh-text: #f1f5f9');
+    expect(css).toContain('--vh-text-muted: #94a3b8');
+    expect(css).toContain('#vtopHeader');
+    expect(css).toContain('.bg-white');
+    expect(css).toContain('.text-primary');
+    expect(css).toContain('.list-group-item');
+    expect(css).toContain('.badge');
+    expect(css).toContain('--bs-table-bg: #1e293b');
+    expect(css).toContain('--bs-table-striped-bg: #162032');
+    expect(css).toContain('.table > :not(caption) > * > *');
+    expect(css).toContain('.bootstrap3-iso table');
+    expect(css).toContain('.WhiteBackground');
+    expect(css).toContain('#fb7185');
+    // Outing Request form tables, light-grey inline styles, Bootstrap table variants, SUBMIT button & left heading clipping
+    expect(css).toContain('.table-light');
+    expect(css).toContain('.table-secondary');
+    expect(css).toContain('lightgrey');
+    expect(css).toContain('background-color: #e');
+    expect(css).toContain('rgb(2');
+    expect(css).toContain('border-collapse: collapse');
+    expect(css).toContain('input[type="submit"]');
+    // Timetable Note info banner & Bootstrap alerts / callouts
+    expect(css).toContain('.alert-info');
+    expect(css).toContain('.alert-warning');
+    expect(css).toContain('.callout-info');
+    expect(css).toContain('.note-box');
   });
 });
 
@@ -123,5 +165,300 @@ describe('privacy mode foundation', () => {
   it('masks string values for Shadow DOM components only when enabled', () => {
     expect(maskSensitiveValue('9.42', false)).toBe('9.42');
     expect(maskSensitiveValue('9.42', true)).toBe('••••');
+  });
+
+  it('injects a per-item clickable eye toggle beside each sensitive value without affecting siblings and unwraps cleanly on disable', () => {
+    const doc = makeDoc(`
+      <html>
+        <head></head>
+        <body>
+          <span class="mark-val"><output>48/50</output></span>
+          <span class="grade-val">S</span>
+          <span class="cgpa-val">9.42</span>
+          <span class="empty-val mark-val"></span>
+          <span class="reg-no">22BCE0000</span>
+        </body>
+      </html>
+    `);
+    const adapter = createVitapAdapter(PRIVACY_SELECTORS);
+
+    // privacyPeek is false globally, yet per-item eye buttons still reveal only their own item.
+    applyPrivacyMode(
+      doc,
+      { enabled: true, peek: false, includeIdentity: false },
+      adapter,
+    );
+
+    const markEl = doc.querySelector('.mark-val:not(.empty-val)') as HTMLElement;
+    const gradeEl = doc.querySelector('.grade-val') as HTMLElement;
+    const emptyEl = doc.querySelector('.empty-val') as HTMLElement;
+
+    expect(markEl.getAttribute('data-vtop-privacy-wrapped')).toBe('true');
+    expect(markEl.querySelector('[data-vtop-privacy-content="true"]')?.textContent).toBe('48/50');
+    expect(emptyEl.querySelector('[data-vtop-privacy-eye="true"]')).toBeNull();
+
+    const markEye = markEl.querySelector('[data-vtop-privacy-eye="true"]') as HTMLButtonElement;
+    const gradeEye = gradeEl.querySelector('[data-vtop-privacy-eye="true"]') as HTMLButtonElement;
+    expect(markEye).not.toBeNull();
+    expect(gradeEye).not.toBeNull();
+    expect(markEye.getAttribute('aria-pressed')).toBe('false');
+
+    // Click eye button for markEl ONLY -> reveals markEl, leaves gradeEl masked and global privacy ON
+    markEye.click();
+    expect(doc.documentElement.dataset.vtopPrivacy).toBe('true');
+    expect(markEl.getAttribute('data-vtop-privacy-peeked')).toBe('true');
+    expect(markEye.getAttribute('aria-pressed')).toBe('true');
+    expect(gradeEl.getAttribute('data-vtop-privacy-peeked')).toBeNull();
+
+    // Re-running applyPrivacyMode preserves per-item revealed state and does not duplicate eye buttons
+    applyPrivacyMode(
+      doc,
+      { enabled: true, peek: false, includeIdentity: false },
+      adapter,
+    );
+    expect(markEl.querySelectorAll('[data-vtop-privacy-eye="true"]')).toHaveLength(1);
+    expect(markEl.getAttribute('data-vtop-privacy-peeked')).toBe('true');
+
+    // Click again re-hides markEl
+    markEye.click();
+    expect(markEl.getAttribute('data-vtop-privacy-peeked')).toBeNull();
+    expect(markEye.getAttribute('aria-pressed')).toBe('false');
+
+    // Disabling Privacy Mode cleanly unwraps nodes and removes eye buttons
+    applyPrivacyMode(
+      doc,
+      { enabled: false, peek: false, includeIdentity: false },
+      adapter,
+    );
+    expect(doc.querySelectorAll('[data-vtop-privacy-eye="true"]')).toHaveLength(0);
+    expect(doc.querySelectorAll('[data-vtop-privacy-wrapped="true"]')).toHaveLength(0);
+    expect(markEl.querySelector('output')?.textContent).toBe('48/50');
+  });
+
+  it('injects ONE row-level eye toggle in a dedicated Marks column + Show All/Hide All toggle and keeps Grade History row toggles cleanly synced', () => {
+    const marksDoc = makeDoc(marksHtml);
+    applyPrivacyMode(
+      marksDoc,
+      { enabled: true, peek: false, includeIdentity: false },
+      vitapAdapter,
+    );
+
+    // Each nested marks table gets a matching <th> in header row and <td> after Remark per assessment row
+    const nestedHeaders = marksDoc.querySelectorAll(
+      '#studentMarkView .tableHeader-level1',
+    );
+    expect(nestedHeaders).toHaveLength(2);
+    for (const hdr of nestedHeaders) {
+      expect(hdr.lastElementChild?.tagName).toBe('TH');
+      expect(
+        hdr.lastElementChild?.getAttribute('data-vtop-privacy-col'),
+      ).toBe('true');
+    }
+
+    const markEyes = marksDoc.querySelectorAll('[data-vtop-privacy-eye="true"]');
+    expect(markEyes).toHaveLength(3);
+
+    const rows = marksDoc.querySelectorAll('#studentMarkView .tableContent-level1');
+    const row1Weightage = rows[0]?.querySelector('td:nth-child(7)') as HTMLElement;
+    const row1EyeCol = rows[0]?.lastElementChild as HTMLElement;
+    expect(row1Weightage.querySelector('[data-vtop-privacy-eye="true"]')).toBeNull();
+    expect(row1EyeCol.tagName).toBe('TD');
+    expect(row1EyeCol.getAttribute('data-vtop-privacy-col')).toBe('true');
+    expect(row1EyeCol.querySelector('[data-vtop-privacy-eye="true"]')).not.toBeNull();
+
+    // Clicking row 1's dedicated eye toggles BOTH Scored Mark & Weightage Mark in row 1 only
+    const row1Scored = rows[0]?.querySelector('td:nth-child(6)') as HTMLElement;
+    const row2Scored = rows[1]?.querySelector('td:nth-child(6)') as HTMLElement;
+    (markEyes[0] as HTMLButtonElement).click();
+    expect(row1Scored.getAttribute('data-vtop-privacy-peeked')).toBe('true');
+    expect(row1Weightage.getAttribute('data-vtop-privacy-peeked')).toBe('true');
+    expect(row2Scored.getAttribute('data-vtop-privacy-peeked')).toBeNull();
+
+    // Show All / Hide All toolbar appears above Course Mode area and stays synced with row eyes
+    const toggleAllBtn = marksDoc.querySelector(
+      '#studentMarkView [data-vtop-privacy-toggle-all="true"]',
+    ) as HTMLButtonElement;
+    expect(toggleAllBtn).not.toBeNull();
+    expect(toggleAllBtn.textContent).toBe('Show All');
+
+    // Click remaining two row eyes manually -> Show All flips automatically to Hide All
+    (markEyes[1] as HTMLButtonElement).click();
+    (markEyes[2] as HTMLButtonElement).click();
+    expect(toggleAllBtn.textContent).toBe('Hide All');
+
+    // Click Hide All -> hides ALL rows and flips back to Show All
+    toggleAllBtn.click();
+    expect(toggleAllBtn.textContent).toBe('Show All');
+    expect(row1Scored.getAttribute('data-vtop-privacy-peeked')).toBeNull();
+    expect(row2Scored.getAttribute('data-vtop-privacy-peeked')).toBeNull();
+    expect(markEyes[0]?.getAttribute('aria-pressed')).toBe('false');
+
+    // Click Show All -> reveals ALL rows and sets all row eyes aria-pressed="true"
+    toggleAllBtn.click();
+    expect(toggleAllBtn.textContent).toBe('Hide All');
+    expect(row1Scored.getAttribute('data-vtop-privacy-peeked')).toBe('true');
+    expect(row2Scored.getAttribute('data-vtop-privacy-peeked')).toBe('true');
+    expect(markEyes[2]?.getAttribute('aria-pressed')).toBe('true');
+
+    // Disabling Privacy Mode cleanly removes dedicated columns, eyes, course toggles, and Show All toolbar
+    applyPrivacyMode(
+      marksDoc,
+      { enabled: false, peek: false, includeIdentity: false },
+      vitapAdapter,
+    );
+    expect(marksDoc.querySelectorAll('[data-vtop-privacy-col="true"]')).toHaveLength(0);
+    expect(marksDoc.querySelectorAll('[data-vtop-privacy-course-toggle="true"]')).toHaveLength(0);
+    expect(marksDoc.querySelectorAll('[data-vtop-privacy-toolbar="true"]')).toHaveLength(0);
+    expect(marksDoc.querySelectorAll('[data-vtop-privacy-eye="true"]')).toHaveLength(0);
+
+    // Per-course Show All / Hide All toggles + capture-phase Show All work even when early attributes ran first or native form stops propagation
+    const marksDoc2 = makeDoc(marksHtml);
+    applyEarlyPrivacyAttributes(marksDoc2, true, false);
+    applyPrivacyMode(
+      marksDoc2,
+      { enabled: true, peek: false, includeIdentity: false },
+      vitapAdapter,
+    );
+    const markForm2 = marksDoc2.querySelector('#studentMarkView')!;
+    markForm2.addEventListener('click', (e) => e.stopPropagation());
+
+    const courseToggles = marksDoc2.querySelectorAll(
+      '#studentMarkView [data-vtop-privacy-course-toggle="true"]',
+    );
+    expect(courseToggles).toHaveLength(2);
+    const course1Toggle = courseToggles[0] as HTMLButtonElement;
+    const course2Toggle = courseToggles[1] as HTMLButtonElement;
+    const globalToggle2 = marksDoc2.querySelector(
+      '#studentMarkView [data-vtop-privacy-toggle-all="true"]',
+    ) as HTMLButtonElement;
+
+    const rows2 = marksDoc2.querySelectorAll('#studentMarkView .tableContent-level1');
+    const c1Row1Scored = rows2[0]?.querySelector('td:nth-child(6)') as HTMLElement;
+    const c1Row2Scored = rows2[1]?.querySelector('td:nth-child(6)') as HTMLElement;
+    const c2Row1Scored = rows2[2]?.querySelector('td:nth-child(6)') as HTMLElement;
+
+    // Click Course 1 Show All -> reveals ONLY Course 1 rows
+    course1Toggle.click();
+    expect(course1Toggle.textContent).toBe('Hide All');
+    expect(course2Toggle.textContent).toBe('Show All');
+    expect(globalToggle2.textContent).toBe('Show All');
+    expect(c1Row1Scored.getAttribute('data-vtop-privacy-peeked')).toBe('true');
+    expect(c1Row2Scored.getAttribute('data-vtop-privacy-peeked')).toBe('true');
+    expect(c2Row1Scored.getAttribute('data-vtop-privacy-peeked')).toBeNull();
+
+    // Click Course 2 Show All -> reveals Course 2 AND auto-syncs global button to Hide All
+    course2Toggle.click();
+    expect(course2Toggle.textContent).toBe('Hide All');
+    expect(c2Row1Scored.getAttribute('data-vtop-privacy-peeked')).toBe('true');
+    expect(globalToggle2.textContent).toBe('Hide All');
+
+    // Click Course 1 Hide All -> hides Course 1 ONLY, keeps Course 2 revealed, flips global to Show All
+    course1Toggle.click();
+    expect(course1Toggle.textContent).toBe('Show All');
+    expect(c1Row1Scored.getAttribute('data-vtop-privacy-peeked')).toBeNull();
+    expect(c2Row1Scored.getAttribute('data-vtop-privacy-peeked')).toBe('true');
+    expect(course2Toggle.textContent).toBe('Hide All');
+    expect(globalToggle2.textContent).toBe('Show All');
+
+    // Click Global Show All -> reveals everything and sets both course toggles to Hide All
+    globalToggle2.click();
+    expect(globalToggle2.textContent).toBe('Hide All');
+    expect(course1Toggle.textContent).toBe('Hide All');
+    expect(course2Toggle.textContent).toBe('Hide All');
+    expect(c1Row1Scored.getAttribute('data-vtop-privacy-peeked')).toBe('true');
+    expect(c2Row1Scored.getAttribute('data-vtop-privacy-peeked')).toBe('true');
+
+    const gradeDoc = makeDoc(gradeHistoryHtml);
+    applyPrivacyMode(
+      gradeDoc,
+      { enabled: true, peek: false, includeIdentity: false },
+      vitapAdapter,
+    );
+
+    // 12 Effective Grades rows + 1 detail row + 1 CGPA Details summary row = 14 row-level eye buttons
+    expect(
+      gradeDoc.querySelectorAll('[data-vtop-privacy-eye="true"]'),
+    ).toHaveLength(14);
+
+    // Clicking the CGPA summary row's eye reveals Credits & CGPA together
+    const cgpaRow = gradeDoc.querySelector('#studentGradeView .box table.table tbody tr') as HTMLElement;
+    const cgpaEye = cgpaRow.querySelector('[data-vtop-privacy-eye="true"]') as HTMLButtonElement;
+    expect(cgpaEye).not.toBeNull();
+    cgpaEye.click();
+    const cgpaCells = cgpaRow.querySelectorAll('td');
+    expect(cgpaCells[0]?.getAttribute('data-vtop-privacy-peeked')).toBe('true');
+    expect(cgpaCells[2]?.getAttribute('data-vtop-privacy-peeked')).toBe('true');
+
+    // SVG eye buttons keep cell textContent clean so grade-history parser still pulls 7.53 CGPA!
+    const parsed = parseGradeHistory(gradeDoc);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.data.cgpa).toBe(7.53);
+      expect(parsed.data.gradedCredits).toBe(40);
+    }
+  });
+
+  it('keeps Grade History privacy masks idempotent without triggering a MutationObserver loop', async () => {
+    vi.useFakeTimers();
+    try {
+      const gradeDoc = makeDoc(gradeHistoryHtml);
+      let routeCalls = 0;
+
+      const router = startVtopRouter({
+        doc: gradeDoc,
+        adapter: vitapAdapter,
+        debounceMs: 30,
+        onRouteChange: () => {
+          routeCalls += 1;
+          applyPrivacyMode(
+            gradeDoc,
+            { enabled: true, peek: false, includeIdentity: false },
+            vitapAdapter,
+          );
+        },
+      });
+
+      expect(routeCalls).toBe(1);
+      await vi.advanceTimersByTimeAsync(300);
+      expect(routeCalls).toBe(1);
+
+      const cgpaCell = gradeDoc.querySelector(
+        '#studentGradeView .box table.table tbody tr td',
+      ) as HTMLElement;
+      const contentBefore = cgpaCell.querySelector('[data-vtop-privacy-content="true"]');
+      const cgpaEye = gradeDoc.querySelector(
+        '#studentGradeView .box table.table tbody tr [data-vtop-privacy-eye="true"]',
+      ) as HTMLButtonElement;
+      cgpaEye.click();
+      expect(cgpaCell.getAttribute('data-vtop-privacy-peeked')).toBe('true');
+
+      // Re-evaluating privacy mode preserves the existing content node and peeked state cleanly.
+      applyPrivacyMode(
+        gradeDoc,
+        { enabled: true, peek: false, includeIdentity: false },
+        vitapAdapter,
+      );
+      await vi.advanceTimersByTimeAsync(300);
+      expect(routeCalls).toBe(1);
+      expect(cgpaCell.querySelector('[data-vtop-privacy-content="true"]')).toBe(
+        contentBefore,
+      );
+      expect(cgpaCell.getAttribute('data-vtop-privacy-peeked')).toBe('true');
+
+      // Toggling privacy off inside router.suppress must not spuriously re-trigger routes either.
+      router.suppress(() => {
+        applyPrivacyMode(
+          gradeDoc,
+          { enabled: false, peek: false, includeIdentity: false },
+          vitapAdapter,
+        );
+      });
+      await vi.advanceTimersByTimeAsync(200);
+      expect(routeCalls).toBe(1);
+
+      router.stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

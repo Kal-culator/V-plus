@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
+import { ContentScriptContext } from 'wxt/utils/content-script-context';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { getCachedTimetable, getSettings } from '../../src/core/storage/client';
@@ -9,6 +10,7 @@ import {
 import {
   TimetableGrid,
   cacheParsedTimetable,
+  mountTimetableUi,
   setNativeTimetableVisibility,
 } from '../../src/features/timetable';
 import { parseTimetable } from '../../src/parsers/timetable';
@@ -108,5 +110,31 @@ describe('Redesigned Timetable Shadow DOM UI', () => {
       />,
     );
     expect(screen.getByRole('button', { name: /Hide Original Table/i })).toBeTruthy();
+  });
+
+  it('prevents duplicate Weekly Schedule stacks when mountTimetableUi is called concurrently or repeatedly', async () => {
+    const parsedDoc = makeTimetableDoc();
+    document.body.innerHTML = parsedDoc.body.innerHTML;
+
+    const ctx = new ContentScriptContext('test-timetable-dedupe');
+    const handles = await Promise.all([
+      mountTimetableUi(ctx, document, DEFAULT_SETTINGS),
+      mountTimetableUi(ctx, document, DEFAULT_SETTINGS),
+      mountTimetableUi(ctx, document, DEFAULT_SETTINGS),
+    ]);
+
+    expect(document.querySelectorAll('vtop-helper-timetable')).toHaveLength(1);
+
+    const freshHandle = await mountTimetableUi(ctx, document, DEFAULT_SETTINGS);
+    expect(document.querySelectorAll('vtop-helper-timetable')).toHaveLength(1);
+    expect(freshHandle?.isConnected()).toBe(true);
+
+    for (const h of handles) {
+      h?.unmount();
+    }
+    freshHandle?.unmount();
+    expect(document.querySelectorAll('vtop-helper-timetable')).toHaveLength(0);
+    ctx.notifyInvalidated();
+    document.body.innerHTML = '';
   });
 });

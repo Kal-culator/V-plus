@@ -18,19 +18,30 @@ export interface RouterOptions {
 
 export interface VtopRouterHandle {
   refresh(): void;
+  suppress(fn: () => void): void;
   stop(): void;
+}
+
+function hasPrivacyExtensionAttr(node: Node): boolean {
+  if (!(node instanceof Element) || node === node.ownerDocument?.documentElement) {
+    return false;
+  }
+  return node
+    .getAttributeNames()
+    .some((attr) => attr.startsWith('data-vtop-privacy-'));
 }
 
 function isInsideOwnNode(
   node: Node | null,
   isOwnNode?: (node: Node) => boolean,
 ): boolean {
-  if (!node || !isOwnNode) {
+  if (!node) {
     return false;
   }
+  const rootEl = node.ownerDocument?.documentElement ?? null;
   let current: Node | null = node;
   while (current) {
-    if (isOwnNode(current)) {
+    if (current !== rootEl && (hasPrivacyExtensionAttr(current) || isOwnNode?.(current))) {
       return true;
     }
     current = current.parentNode;
@@ -42,8 +53,11 @@ function recordBelongsOnlyToExtension(
   record: MutationRecord,
   isOwnNode?: (node: Node) => boolean,
 ): boolean {
-  if (!isOwnNode) {
-    return false;
+  if (
+    record.type === 'attributes' &&
+    record.attributeName?.startsWith('data-vtop-privacy-')
+  ) {
+    return true;
   }
   if (isInsideOwnNode(record.target, isOwnNode)) {
     return true;
@@ -75,24 +89,54 @@ export function startVtopRouter(options: RouterOptions): VtopRouterHandle {
     }
   };
 
+  const observeTarget = doc.body ?? doc.documentElement;
+  const observer = new MutationObserver((records) => {
+    const hasRelevantChange = records.some(
+      (record) => !recordBelongsOnlyToExtension(record, isOwnNode),
+    );
+    if (hasRelevantChange) {
+      scheduleRefresh();
+    }
+  });
+
+  const startObserving = (): void => {
+    if (stopped || !observeTarget) {
+      return;
+    }
+    observer.observe(observeTarget, { childList: true, subtree: true });
+  };
+
+  const suppress = (fn: () => void): void => {
+    observer.disconnect();
+    observer.takeRecords();
+    try {
+      fn();
+    } finally {
+      observer.takeRecords();
+      startObserving();
+    }
+  };
+
   const evaluateRoute = (): void => {
     if (stopped) {
       return;
     }
-    runCleanup();
-    const ctx: RouteContext = {
-      loggedIn: adapter.isLoggedIn(doc),
-      page: adapter.detectPage(doc),
-      contentRoot: adapter.getContentRoot(doc),
-    };
-    try {
-      const cleanup = onRouteChange(ctx);
-      if (typeof cleanup === 'function') {
-        activeCleanup = cleanup;
+    suppress(() => {
+      runCleanup();
+      const ctx: RouteContext = {
+        loggedIn: adapter.isLoggedIn(doc),
+        page: adapter.detectPage(doc),
+        contentRoot: adapter.getContentRoot(doc),
+      };
+      try {
+        const cleanup = onRouteChange(ctx);
+        if (typeof cleanup === 'function') {
+          activeCleanup = cleanup;
+        }
+      } catch {
+        // Graceful fallback: keep native VTOP untouched if feature mounting fails.
       }
-    } catch {
-      // Graceful fallback: keep native VTOP untouched if feature mounting fails.
-    }
+    });
   };
 
   const scheduleRefresh = (): void => {
@@ -110,22 +154,15 @@ export function startVtopRouter(options: RouterOptions): VtopRouterHandle {
 
   evaluateRoute();
 
-  const observeTarget = doc.body ?? doc.documentElement;
-  const observer = new MutationObserver((records) => {
-    const hasRelevantChange = records.some(
-      (record) => !recordBelongsOnlyToExtension(record, isOwnNode),
-    );
-    if (hasRelevantChange) {
-      scheduleRefresh();
-    }
-  });
-
-  if (observeTarget) {
-    observer.observe(observeTarget, { childList: true, subtree: true });
-  }
-
   return {
-    refresh: evaluateRoute,
+    refresh: () => {
+      if (debounceTimer !== undefined) {
+        clearTimeout(debounceTimer);
+        debounceTimer = undefined;
+      }
+      evaluateRoute();
+    },
+    suppress,
     stop: () => {
       stopped = true;
       if (debounceTimer !== undefined) {
@@ -133,6 +170,7 @@ export function startVtopRouter(options: RouterOptions): VtopRouterHandle {
         debounceTimer = undefined;
       }
       observer.disconnect();
+      observer.takeRecords();
       runCleanup();
     },
   };

@@ -10,6 +10,7 @@ export type VtopPageKind =
   | 'outing-general';
 
 export type VtopNavTarget =
+  | 'timetable'
   | 'marks'
   | 'grades'
   | 'attendance'
@@ -53,6 +54,8 @@ export const VITAP_SELECTORS: VitapSelectorMap = {
     '#logoutForm1 button[type="submit"], form[action="/vtop/logout"] button[type="submit"]',
   logoutFormSelector: '#logoutForm1, form[action="/vtop/logout"]',
   navTriggers: {
+    timetable:
+      '#expandedSideBar a.systemMainMenu[data-url="academics/common/StudentTimeTable"], #sidePanel a[data-url="academics/common/StudentTimeTable"]',
     marks:
       '#expandedSideBar a.systemMainMenu[data-url="examinations/StudentMarkView"], #sidePanel a[data-url="examinations/StudentMarkView"]',
     grades:
@@ -68,7 +71,7 @@ export const VITAP_SELECTORS: VitapSelectorMap = {
     timetable: '#studentTimeTable',
     attendance: '#viewStudentAttendance',
     marks: '#studentMarkView',
-    'grade-history': '#studentGradeView',
+    'grade-history': '#studentGradeView, #studentGradeHistory',
     'outing-weekend': null, // TODO(tests/fixtures/outing-weekend.html): weekend outing view marker
     'outing-general': null, // TODO(tests/fixtures/outing-general.html): general outing view marker
   },

@@ -28,7 +28,7 @@ export const FEATURE_CATALOG: readonly FeatureCatalogEntry[] = [
   {
     key: 'quickBar',
     label: 'Top Quick-Access Bar',
-    description: 'Sticky Shadow DOM bar with Marks, Grades, Attendance, Outing & toggles.',
+    description: 'Unified navbar shortcuts for Marks, Grades, Attendance, Outing & toggles.',
   },
   {
     key: 'logout',
@@ -200,7 +200,7 @@ interface SensitiveValueProps {
   allowPeek: boolean;
 }
 
-/** Shadow-DOM friendly masked text helper honoring Privacy Mode and optional peek. */
+/** Shadow-DOM friendly masked text helper with independent per-item eye toggle. */
 export function SensitiveValue({
   value,
   privacyEnabled,
@@ -208,22 +208,54 @@ export function SensitiveValue({
 }: SensitiveValueProps) {
   const [peeked, setPeeked] = useState(false);
 
+  useEffect(() => {
+    if (!privacyEnabled) {
+      setPeeked(false);
+    }
+  }, [privacyEnabled]);
+
   if (!privacyEnabled) {
     return <span>{value}</span>;
   }
 
-  const revealed = allowPeek && peeked;
+  const revealed = peeked;
   return (
-    <span
-      className={`vh-sensitive ${revealed ? 'is-revealed' : 'is-masked'}`}
-      onClick={
-        allowPeek
-          ? () => setPeeked((prev) => !prev)
-          : undefined
-      }
-      title={allowPeek ? 'Click to peek' : undefined}
-    >
-      {revealed ? value : maskSensitiveValue(value, true)}
+    <span className="vh-sensitive-group">
+      <span
+        className={`vh-sensitive ${revealed ? 'is-revealed' : 'is-masked'}`}
+        onClick={
+          allowPeek
+            ? () => setPeeked((prev) => !prev)
+            : undefined
+        }
+        title={allowPeek ? 'Click to peek' : undefined}
+      >
+        {revealed ? value : maskSensitiveValue(value, true)}
+      </span>
+      <button
+        type="button"
+        className="vh-eye-btn"
+        aria-label={revealed ? 'Hide value' : 'Reveal value'}
+        aria-pressed={revealed}
+        title={revealed ? 'Hide value' : 'Reveal value'}
+        onClick={() => setPeeked((prev) => !prev)}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="13"
+          height="13"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" />
+          <circle cx="12" cy="12" r="2.5" />
+          {revealed && <line x1="4" y1="4" x2="20" y2="20" />}
+        </svg>
+      </button>
     </span>
   );
 }

@@ -32,10 +32,11 @@ describe('vitapAdapter against real shell-logged-in, marks, and timetable fixtur
     expect(vitapAdapter.detectPage(gradeDoc)).toBe('grade-history');
   });
 
-  it('triggers Marks, Grades, Attendance, and Outing (Weekend / General) sidebar items', () => {
+  it('triggers Timetable, Marks, Grades, Attendance, and Outing (Weekend / General) sidebar items', () => {
     const doc = loadShellWithContent(marksHtml);
 
     const targets = [
+      ['timetable', 'academics/common/StudentTimeTable'],
       ['marks', 'examinations/StudentMarkView'],
       ['grades', 'examinations/examGradeView/StudentGradeView'],
       ['attendance', 'academics/common/StudentAttendance'],

@@ -13,15 +13,36 @@ import type {
 } from '../../core/storage/schema';
 import type { ParsedTimetableData } from '../../parsers/timetable';
 import { parseTimetable } from '../../parsers/timetable';
+import {
+  createDocumentMountState,
+  mountDocumentSingleton,
+} from '../shared/mountSingleton';
 
 const TIMETABLE_SHADOW_CSS = `
+  :host {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    clear: both !important;
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
   .vh-tt-root {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-x: hidden;
     margin: 14px 0 18px;
-    padding: 14px;
+    padding: 16px;
     border-radius: 12px;
-    border: 1px solid var(--vh-border, #30363d);
-    background: var(--vh-surface, #161b22);
-    color: var(--vh-text, #e6edf3);
+    border: 1px solid var(--vh-border, #334155);
+    background: var(--vh-surface, #1e293b);
+    color: var(--vh-text, #f1f5f9);
+    box-shadow: 0 6px 20px rgba(2, 6, 23, 0.14);
     font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     font-size: 12px;
   }
@@ -37,18 +58,20 @@ const TIMETABLE_SHADOW_CSS = `
 
   .vh-tt-title {
     margin: 0;
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 700;
+    letter-spacing: -0.01em;
   }
 
   .vh-tt-meta {
-    margin: 2px 0 0;
-    color: var(--vh-text-muted, #9da7b3);
+    margin: 3px 0 0;
+    color: var(--vh-text-muted, #94a3b8);
     font-size: 12px;
   }
 
   .vh-tt-controls {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
   }
@@ -58,43 +81,46 @@ const TIMETABLE_SHADOW_CSS = `
     align-items: center;
     gap: 6px;
     font-size: 11px;
-    color: var(--vh-text-muted, #9da7b3);
+    color: var(--vh-text-muted, #94a3b8);
   }
 
   .vh-tt-btn {
-    border: 1px solid var(--vh-border, #30363d);
-    background: var(--vh-surface-alt, #1f2631);
-    color: var(--vh-text, #e6edf3);
-    border-radius: 7px;
-    padding: 6px 10px;
+    border: 1px solid var(--vh-border, #334155);
+    background: var(--vh-surface-alt, #273549);
+    color: var(--vh-text, #f1f5f9);
+    border-radius: 8px;
+    padding: 6px 11px;
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease;
   }
 
   .vh-tt-btn:hover {
-    border-color: var(--vh-accent, #58a6ff);
+    border-color: var(--vh-accent, #38bdf8);
+    background: rgba(56, 189, 248, 0.12);
   }
 
   .vh-tt-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 12px;
   }
 
   .vh-tt-day {
-    border: 1px solid var(--vh-border, #30363d);
-    border-radius: 10px;
-    background: var(--vh-bg, #0d1117);
-    padding: 10px;
+    min-width: 0;
+    border: 1px solid var(--vh-border, #334155);
+    border-radius: 11px;
+    background: var(--vh-bg, #0f172a);
+    padding: 12px;
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
 
   .vh-tt-day.is-today {
-    border-color: var(--vh-accent, #58a6ff);
-    box-shadow: 0 0 0 1px rgba(88, 166, 255, 0.25);
+    border-color: var(--vh-accent, #38bdf8);
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.28);
   }
 
   .vh-tt-day-head {
@@ -104,61 +130,61 @@ const TIMETABLE_SHADOW_CSS = `
     font-weight: 700;
     font-size: 13px;
     padding-bottom: 6px;
-    border-bottom: 1px solid var(--vh-border, #30363d);
+    border-bottom: 1px solid var(--vh-border, #334155);
   }
 
   .vh-tt-pill {
     font-size: 10px;
     font-weight: 700;
-    padding: 2px 6px;
+    padding: 2px 7px;
     border-radius: 999px;
     text-transform: uppercase;
     letter-spacing: 0.03em;
   }
 
   .vh-tt-pill-today {
-    background: rgba(88, 166, 255, 0.2);
-    color: var(--vh-accent, #58a6ff);
+    background: rgba(56, 189, 248, 0.2);
+    color: var(--vh-accent, #38bdf8);
   }
 
   .vh-tt-pill-live {
-    background: rgba(63, 185, 80, 0.2);
-    color: var(--vh-success, #3fb950);
+    background: rgba(74, 222, 128, 0.2);
+    color: var(--vh-success, #4ade80);
   }
 
   .vh-tt-pill-next {
-    background: rgba(210, 153, 34, 0.2);
-    color: var(--vh-warning, #d29922);
+    background: rgba(251, 191, 36, 0.2);
+    color: var(--vh-warning, #fbbf24);
   }
 
   .vh-tt-card {
-    border-radius: 8px;
-    padding: 8px 10px;
-    border: 1px solid var(--vh-border, #30363d);
+    border-radius: 10px;
+    padding: 9px 11px;
+    border: 1px solid var(--vh-border, #334155);
     border-left-width: 4px;
-    background: var(--vh-surface, #161b22);
+    background: var(--vh-surface, #1e293b);
     display: flex;
     flex-direction: column;
     gap: 4px;
   }
 
   .vh-tt-card.kind-THEORY {
-    border-left-color: #3b82f6;
+    border-left-color: #38bdf8;
   }
 
   .vh-tt-card.kind-LAB {
-    border-left-color: #10b981;
-    background: rgba(16, 185, 129, 0.07);
+    border-left-color: #34d399;
+    background: rgba(16, 185, 129, 0.08);
   }
 
   .vh-tt-card.kind-PROJECT,
   .vh-tt-card.kind-OTHER {
-    border-left-color: #f59e0b;
+    border-left-color: #fbbf24;
   }
 
   .vh-tt-card.is-live {
-    border-color: var(--vh-success, #3fb950);
-    box-shadow: 0 0 0 1px rgba(63, 185, 80, 0.25);
+    border-color: var(--vh-success, #4ade80);
+    box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.25);
   }
 
   .vh-tt-card-top {
@@ -174,28 +200,28 @@ const TIMETABLE_SHADOW_CSS = `
   }
 
   .vh-tt-kind-THEORY {
-    background: rgba(59, 130, 246, 0.2);
-    color: #60a5fa;
+    background: rgba(56, 189, 248, 0.18);
+    color: #38bdf8;
   }
 
   .vh-tt-kind-LAB {
-    background: rgba(16, 185, 129, 0.2);
+    background: rgba(16, 185, 129, 0.18);
     color: #34d399;
   }
 
   .vh-tt-kind-PROJECT,
   .vh-tt-kind-OTHER {
-    background: rgba(245, 158, 11, 0.2);
+    background: rgba(251, 191, 36, 0.18);
     color: #fbbf24;
   }
 
   .vh-tt-course-title {
     font-weight: 600;
-    line-height: 1.3;
+    line-height: 1.35;
   }
 
   .vh-tt-details {
-    color: var(--vh-text-muted, #9da7b3);
+    color: var(--vh-text-muted, #94a3b8);
     font-size: 11px;
     display: flex;
     flex-wrap: wrap;
@@ -203,7 +229,7 @@ const TIMETABLE_SHADOW_CSS = `
   }
 
   .vh-tt-empty {
-    color: var(--vh-text-muted, #9da7b3);
+    color: var(--vh-text-muted, #94a3b8);
     font-size: 11px;
     padding: 6px 0;
   }
@@ -414,79 +440,96 @@ export function TimetableGrid({
 export interface TimetableMountHandle {
   update: (nextSettings: ExtensionSettings) => void;
   unmount: () => void;
+  isConnected: () => boolean;
 }
+
+const timetableMountState = createDocumentMountState();
 
 /**
  * Parse and mount the redesigned weekly timetable above #ttview inside Shadow DOM.
+ * Serialized per Document so concurrent or repeated mounts never stack twice.
  * Returns null cleanly when the timetable has no rendered grid yet, leaving VTOP untouched.
  */
-export async function mountTimetableUi(
+export function mountTimetableUi(
   ctx: ContentScriptContext,
   doc: Document,
   initialSettings: ExtensionSettings,
 ): Promise<TimetableMountHandle | null> {
-  const parsed = parseTimetable(doc);
-  if (!parsed.ok || parsed.data.slots.length === 0) {
-    setNativeTimetableVisibility(doc, true);
-    return null;
-  }
-
-  const nativeAnchor = doc.querySelector('#ttview');
-  if (!nativeAnchor) {
-    return null;
-  }
-
-  void cacheParsedTimetable(parsed.data);
-
-  let latestSettings = initialSettings;
-  let rootContainer: HTMLElement | null = null;
-
-  const renderGrid = () => {
-    if (!rootContainer) {
-      return;
-    }
-    setNativeTimetableVisibility(doc, latestSettings.showNativeTimetable);
-    render(
-      <TimetableGrid
-        doc={doc}
-        data={parsed.data}
-        settings={latestSettings}
-      />,
-      rootContainer,
-    );
-  };
-
-  const ui: ShadowRootContentScriptUi<HTMLElement> = await createShadowRootUi(ctx, {
-    name: 'vtop-helper-timetable',
-    position: 'inline',
-    anchor: nativeAnchor,
-    append: 'before',
-    css: TIMETABLE_SHADOW_CSS,
-    isolateEvents: true,
-    onMount(container, _shadow, shadowHost) {
-      shadowHost.dataset.vtopHelperHost = 'true';
-      rootContainer = container;
-      renderGrid();
-      return container;
-    },
-    onRemove(container) {
-      setNativeTimetableVisibility(doc, true);
-      if (container) {
-        render(null, container);
+  return mountDocumentSingleton(
+    timetableMountState,
+    'vtop-helper-timetable',
+    ctx,
+    doc,
+    async (isStale) => {
+      const parsed = parseTimetable(doc);
+      if (!parsed.ok || parsed.data.slots.length === 0) {
+        setNativeTimetableVisibility(doc, true);
+        return null;
       }
-      rootContainer = null;
-    },
-  });
 
-  ui.mount();
+      const nativeAnchor = doc.querySelector('#ttview');
+      if (!nativeAnchor) {
+        return null;
+      }
 
-  return {
-    update: (nextSettings) => {
-      latestSettings = nextSettings;
-      renderGrid();
+      void cacheParsedTimetable(parsed.data);
+
+      let latestSettings = initialSettings;
+      let rootContainer: HTMLElement | null = null;
+      let hostEl: HTMLElement | null = null;
+
+      const renderGrid = () => {
+        if (!rootContainer) {
+          return;
+        }
+        setNativeTimetableVisibility(doc, latestSettings.showNativeTimetable);
+        render(
+          <TimetableGrid
+            doc={doc}
+            data={parsed.data}
+            settings={latestSettings}
+          />,
+          rootContainer,
+        );
+      };
+
+      const ui: ShadowRootContentScriptUi<HTMLElement> = await createShadowRootUi(ctx, {
+        name: 'vtop-helper-timetable',
+        position: 'inline',
+        anchor: nativeAnchor,
+        append: 'before',
+        css: TIMETABLE_SHADOW_CSS,
+        isolateEvents: true,
+        onMount(container, _shadow, shadowHost) {
+          shadowHost.dataset.vtopHelperHost = 'true';
+          hostEl = shadowHost;
+          rootContainer = container;
+          renderGrid();
+          return container;
+        },
+        onRemove(container) {
+          setNativeTimetableVisibility(doc, true);
+          if (container) {
+            render(null, container);
+          }
+          rootContainer = null;
+          hostEl = null;
+        },
+      });
+
+      if (isStale()) {
+        return null;
+      }
+
+      return {
+        mount: () => ui.mount(),
+        remove: () => ui.remove(),
+        isConnected: () => hostEl?.isConnected ?? false,
+        update: (nextSettings) => {
+          latestSettings = nextSettings;
+          renderGrid();
+        },
+      };
     },
-    unmount: () => {
-      ui.remove();
-    },
-  };
+  );
 }

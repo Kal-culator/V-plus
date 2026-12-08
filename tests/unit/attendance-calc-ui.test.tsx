@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact';
+import { ContentScriptContext } from 'wxt/utils/content-script-context';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { getSettings } from '../../src/core/storage/client';
@@ -6,7 +7,10 @@ import {
   DEFAULT_SETTINGS,
   type ExtensionSettings,
 } from '../../src/core/storage/schema';
-import { AttendanceCalcPanel } from '../../src/features/attendance-calc';
+import {
+  AttendanceCalcPanel,
+  mountAttendanceCalcUi,
+} from '../../src/features/attendance-calc';
 import { parseAttendance } from '../../src/parsers/attendance';
 import attendanceHtml from '../fixtures/attendance.html?raw';
 
@@ -91,6 +95,121 @@ describe('Attendance Calculator Shadow DOM UI', () => {
 
     currentSettings = await getSettings();
     rerender(<AttendanceCalcPanel data={data} settings={currentSettings} />);
-    expect(within(stsRow).getByText(/Exempt \(9-pointer\)/i)).toBeTruthy();
+    // Shows ONE 9-pointer exempt pill in the toolbar rather than repeating Exempt on every row
+    expect(screen.getAllByText(/9-Pointer — Exempt from 75%/i)).toHaveLength(1);
+    expect(screen.queryAllByText(/Exempt \(9-pointer\)/i)).toHaveLength(0);
+  });
+
+  it('places target controls in a dedicated wrapping horizontal toolbar above course list with strict container width constraints', async () => {
+    document.body.innerHTML = attendanceHtml;
+    const ctx = new ContentScriptContext('test-attendance');
+    const handle = await mountAttendanceCalcUi(ctx, document, DEFAULT_SETTINGS);
+    expect(handle).not.toBeNull();
+
+    const host = document.querySelector('vtop-helper-attendance-calc');
+    const shadow = host?.shadowRoot;
+    expect(shadow).not.toBeNull();
+
+    const styleText = shadow?.querySelector('style')?.textContent ?? '';
+    expect(styleText).toContain('width: 100% !important');
+    expect(styleText).toContain('max-width: 100% !important');
+    expect(styleText).toContain('box-sizing: border-box');
+    expect(styleText).toContain('flex-wrap: wrap');
+    expect(styleText).toContain('stroke-width: 7');
+
+    const root = shadow?.querySelector('.vh-att-root');
+    const toolbar = shadow?.querySelector('.vh-att-toolbar');
+    const list = shadow?.querySelector('.vh-att-list');
+    expect(root).not.toBeNull();
+    expect(toolbar).not.toBeNull();
+    expect(list).not.toBeNull();
+    expect(toolbar?.parentElement).toBe(root);
+    expect(toolbar?.nextElementSibling).toBe(list);
+
+    handle?.unmount();
+    ctx.notifyInvalidated();
+    document.body.innerHTML = '';
+  });
+
+  it('places a large dynamic right-side circular ring, forces red <75%, keeps Reset always visible, and locks Lab=2 / Theory=1', () => {
+    const data = loadParsedAttendance();
+    render(<AttendanceCalcPanel data={data} settings={DEFAULT_SETTINGS} />);
+
+    // Manual 1x / 2x toggle buttons must be removed.
+    expect(screen.queryByRole('button', { name: /^[12]x$/i })).toBeNull();
+    expect(screen.queryByTitle(/Toggle 1x\/2x/i)).toBeNull();
+
+    // Every row renders Reset button ALWAYS (disabled when unmodified, enabled when modified)
+    const thresholdRow = screen.getByTestId('att-row-AP2026275000011'); // STS2011: 6/8 = 75%
+    const initialReset = within(thresholdRow).getByRole('button', { name: /Reset/i }) as HTMLButtonElement;
+    expect(initialReset.disabled).toBe(true);
+
+    // Circular ring sits on the RIGHT side inside .vh-att-right after .vh-att-actions
+    const rightGroup = thresholdRow.querySelector('.vh-att-right');
+    expect(rightGroup).not.toBeNull();
+    expect(thresholdRow.lastElementChild).toBe(rightGroup);
+    expect(rightGroup?.lastElementChild?.classList.contains('vh-att-ring')).toBe(true);
+
+    // Ring dynamically updates strokeDashoffset and flips amber (75%) -> red (<75%) -> green (>75%)
+    const ringCircle = thresholdRow.querySelector('svg circle.vh-ring-progress') as SVGCircleElement;
+    expect(ringCircle.classList.contains('is-borderline')).toBe(true);
+    const offsetAt75 = parseFloat(ringCircle.style.strokeDashoffset || '0');
+
+    // Click Skip - (Theory: -1 class -> 6/9 = 66.7% < 75%)
+    fireEvent.click(within(thresholdRow).getByRole('button', { name: /Skip -/i }));
+    const updatedCircle = thresholdRow.querySelector('svg circle.vh-ring-progress') as SVGCircleElement;
+    expect(updatedCircle.classList.contains('is-shortage')).toBe(true);
+    const offsetAt66 = parseFloat(updatedCircle.style.strokeDashoffset || '0');
+    expect(offsetAt66).toBeGreaterThan(offsetAt75);
+    expect(initialReset.disabled).toBe(false);
+
+    // Clicking Reset restores 75% amber and disables Reset again
+    fireEvent.click(initialReset);
+    expect(
+      (thresholdRow.querySelector('svg circle.vh-ring-progress') as SVGCircleElement).classList.contains('is-borderline'),
+    ).toBe(true);
+    expect(initialReset.disabled).toBe(true);
+
+    // Even in 9-Pointer mode, attendance < 75% forces red ring stroke (is-shortage)
+    const { rerender } = render(
+      <AttendanceCalcPanel
+        data={data}
+        settings={{ ...DEFAULT_SETTINGS, isNinePointer: true }}
+      />,
+    );
+    const shortageRow = screen.getAllByTestId('att-row-AP2026275000387')[1]!;
+    expect(shortageRow.querySelector('svg circle.vh-ring-progress.is-shortage')).not.toBeNull();
+
+    // Lab course MAT1010 (L3+L4, 2/2) increments/decrements by +2 / -2 per click
+    const labRow = screen.getAllByTestId('att-row-AP2026275001461')[0]!;
+    expect(within(labRow).getByText('LAB')).toBeTruthy();
+    fireEvent.click(within(labRow).getByRole('button', { name: /Skip -/i }));
+    expect(within(labRow).getByText(/2\/4 \(50\.0%\)/)).toBeTruthy();
+    fireEvent.click(within(labRow).getByRole('button', { name: /Attend \+/i }));
+    expect(within(labRow).getByText(/4\/6 \(66\.7%\)/)).toBeTruthy();
+    rerender(<AttendanceCalcPanel data={data} settings={DEFAULT_SETTINGS} />);
+  });
+
+  it('prevents duplicate mounts when mountAttendanceCalcUi is invoked concurrently or repeatedly', async () => {
+    const parsedDoc = new DOMParser().parseFromString(attendanceHtml, 'text/html');
+    document.body.innerHTML = parsedDoc.body.innerHTML;
+
+    const ctx = new ContentScriptContext('test-attendance-dedupe');
+    const handles = await Promise.all([
+      mountAttendanceCalcUi(ctx, document, DEFAULT_SETTINGS),
+      mountAttendanceCalcUi(ctx, document, DEFAULT_SETTINGS),
+    ]);
+
+    expect(document.querySelectorAll('vtop-helper-attendance-calc')).toHaveLength(1);
+    const fresh = await mountAttendanceCalcUi(ctx, document, DEFAULT_SETTINGS);
+    expect(document.querySelectorAll('vtop-helper-attendance-calc')).toHaveLength(1);
+    expect(fresh?.isConnected()).toBe(true);
+
+    for (const h of handles) {
+      h?.unmount();
+    }
+    fresh?.unmount();
+    ctx.notifyInvalidated();
+    document.body.innerHTML = '';
   });
 });

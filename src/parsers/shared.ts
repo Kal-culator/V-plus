@@ -5,16 +5,16 @@ export function cleanText(el: Element | null | undefined): string {
   return (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
-/** Classify VTOP course/slot type labels into normalized CourseKind values. */
+/** Classify VTOP course/slot type labels into normalized CourseKind values without false substring matches. */
 export function classifyCourseType(raw: string): CourseKind {
   const upper = raw.toUpperCase();
-  if (upper.includes('LAB') || upper === 'ELA' || upper === 'LA' || upper === 'LO') {
+  if (/(?:\b(?:LAB|ELA|LA|LO|LBC)\b|EMBEDDED\s*LAB|LAB\s*ONLY)/i.test(upper)) {
     return 'LAB';
   }
-  if (upper.includes('PROJECT') || upper === 'EPJ' || upper === 'PJ') {
+  if (/(?:\b(?:PROJECT|EPJ|PJ)\b)/i.test(upper)) {
     return 'PROJECT';
   }
-  if (upper.includes('THEORY') || upper === 'TH' || upper === 'ETH' || upper === 'TO') {
+  if (/(?:\b(?:THEORY|ETH|TH|TO)\b)/i.test(upper)) {
     return 'THEORY';
   }
   return 'OTHER';

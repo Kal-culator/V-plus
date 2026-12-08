@@ -16,6 +16,7 @@ const EMPTY_SELECTORS: VitapSelectorMap = {
   logoutTriggerSelector: null,
   logoutFormSelector: null,
   navTriggers: {
+    timetable: null,
     marks: null,
     grades: null,
     attendance: null,
@@ -45,6 +46,7 @@ const TEST_SELECTORS: VitapSelectorMap = {
   logoutTriggerSelector: '#logout-btn',
   logoutFormSelector: '#logout-form',
   navTriggers: {
+    timetable: '[data-nav="timetable"]',
     marks: '[data-nav="marks"]',
     grades: '[data-nav="grades"]',
     attendance: '[data-nav="attendance"]',
@@ -195,6 +197,78 @@ describe('MutationObserver SPA router', () => {
 
     expect(cleanupSpy).toHaveBeenCalledTimes(1);
     expect(states).toEqual(['timetable', 'attendance']);
+
+    router.stop();
+  });
+
+  it('ignores privacy DOM mutations and pauses observer during synchronous onRouteChange DOM work', async () => {
+    vi.useFakeTimers();
+    const doc = makeDocument(`
+      <html>
+        <body>
+          <main id="page-wrapper">
+            <div id="grade-view">
+              <table>
+                <tbody>
+                  <tr><td class="cgpa-cell">9.12</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </main>
+        </body>
+      </html>
+    `);
+
+    const adapter = createVitapAdapter({
+      ...EMPTY_SELECTORS,
+      pageMarkers: {
+        ...EMPTY_SELECTORS.pageMarkers,
+        'grade-history': '#grade-view',
+      },
+    });
+
+    let evaluations = 0;
+    const router = startVtopRouter({
+      doc,
+      adapter,
+      debounceMs: 40,
+      onRouteChange: () => {
+        evaluations += 1;
+        // Simulate synchronous DOM wrapping without an explicit isOwnNode match for <td>
+        const cell = doc.querySelector('.cgpa-cell');
+        if (cell && !cell.getAttribute('data-vtop-privacy-wrapped')) {
+          const span = doc.createElement('span');
+          span.setAttribute('data-vtop-privacy-content', 'true');
+          while (cell.firstChild) {
+            span.appendChild(cell.firstChild);
+          }
+          cell.appendChild(span);
+          cell.setAttribute('data-vtop-privacy-mask', 'true');
+          cell.setAttribute('data-vtop-privacy-wrapped', 'true');
+        }
+      },
+    });
+
+    expect(evaluations).toBe(1);
+
+    // Even if observer ticks, synchronous onRouteChange mutations must NOT loop.
+    await vi.advanceTimersByTimeAsync(250);
+    expect(evaluations).toBe(1);
+
+    // Later mutations on privacy toolbars, columns, eye buttons, and data-vtop-privacy-* attributes must be ignored.
+    const wrapper = doc.querySelector('#grade-view')!;
+    const toolbar = doc.createElement('div');
+    toolbar.setAttribute('data-vtop-privacy-toolbar', 'true');
+    wrapper.appendChild(toolbar);
+
+    const cell = doc.querySelector('.cgpa-cell')!;
+    cell.setAttribute('data-vtop-privacy-peeked', 'true');
+    const eye = doc.createElement('button');
+    eye.setAttribute('data-vtop-privacy-eye', 'true');
+    cell.appendChild(eye);
+
+    await vi.advanceTimersByTimeAsync(250);
+    expect(evaluations).toBe(1);
 
     router.stop();
   });

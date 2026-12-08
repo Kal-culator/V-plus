@@ -34,6 +34,12 @@ export type ParseAttendanceResult =
       reason: 'attendance-table-not-found' | 'no-attendance-rows';
     };
 
+function hasLabSlotToken(slot: string): boolean {
+  return slot
+    .split(/[+,\s/]+/)
+    .some((token) => /^L\d+$/i.test(token.trim()));
+}
+
 function splitCourseDetail(raw: string): {
   courseCode: string;
   courseTitle: string;
@@ -74,15 +80,20 @@ function splitClassDetail(raw: string): {
   };
 }
 
-function inferDefaultWeight(courseType: CourseKind, slot: string): number {
-  if (courseType !== 'LAB') {
-    return 1;
+function resolveCourseKindAndWeight(
+  parsedKind: CourseKind,
+  courseTypeLabel: string,
+  slot: string,
+): { courseType: CourseKind; defaultSessionWeight: number } {
+  const isLabFromType =
+    parsedKind === 'LAB' ||
+    /\b(?:LAB|ELA|LO|LA|LBC)\b/i.test(courseTypeLabel);
+  const isLabFromSlot = hasLabSlotToken(slot);
+
+  if (isLabFromType || isLabFromSlot) {
+    return { courseType: 'LAB', defaultSessionWeight: 2 };
   }
-  const labParts = slot
-    .split('+')
-    .map((s) => s.trim())
-    .filter((s) => /^L\d+$/i.test(s));
-  return labParts.length >= 2 ? labParts.length : 2;
+  return { courseType: parsedKind, defaultSessionWeight: 1 };
 }
 
 /**
@@ -130,15 +141,22 @@ export function parseAttendance(doc: Document): ParseAttendanceResult {
       classIds.push(classInfo.classId);
     }
 
+    const { courseType, defaultSessionWeight } = resolveCourseKindAndWeight(
+      courseInfo.courseType,
+      courseInfo.courseTypeLabel,
+      classInfo.slot,
+    );
+
     courses.push({
       id: classInfo.classId || `${courseInfo.courseCode}-${i}`,
       ...courseInfo,
+      courseType,
       ...classInfo,
       faculty,
       attended,
       total,
       reportedPercent,
-      defaultSessionWeight: inferDefaultWeight(courseInfo.courseType, classInfo.slot),
+      defaultSessionWeight,
       debarStatus,
     });
   }

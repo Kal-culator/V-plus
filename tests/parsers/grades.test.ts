@@ -60,4 +60,52 @@ describe('grade history DOM parser', () => {
       reason: 'no-grade-summary',
     });
   });
+
+  it('extracts CGPA summary even with preceding .box tables, header rows in tbody, or outside #studentGradeView form', () => {
+    const doc = makeDoc(`
+      <div id="main-section">
+        <form id="studentGradeView"></form>
+        <div class="box">
+          <div class="box-header"><h3 class="box-title">Notice</h3></div>
+          <table class="table"><tbody><tr><td>Note</td><td>1</td><td>2</td></tr></tbody></table>
+        </div>
+        <div class="box">
+          <div class="box-header"><h3 class="box-title">CGPA Details</h3></div>
+          <table class="table table-bordered">
+            <tbody>
+              <tr>
+                <th>Credits Registered</th>
+                <th>Credits Earned</th>
+                <th>CGPA</th>
+                <th>S Grades</th>
+                <th>A Grades</th>
+                <th>B Grades</th>
+                <th>C Grades</th>
+                <th>D Grades</th>
+                <th>E Grades</th>
+                <th>F Grades</th>
+                <th>N Grades</th>
+              </tr>
+              <tr>
+                <td> 64.0 </td>
+                <td> 62.0 </td>
+                <td> 8.74 </td>
+                <td>4</td><td>6</td><td>5</td><td>2</td><td>0</td><td>0</td><td>0</td><td>0</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `);
+
+    const result = parseGradeHistory(doc);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.data.creditsRegistered).toBe(64);
+    expect(result.data.creditsEarned).toBe(62);
+    expect(result.data.gradedCredits).toBe(62);
+    expect(result.data.cgpa).toBe(8.74);
+    expect(result.data.gradeCounts.S).toBe(4);
+  });
 });

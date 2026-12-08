@@ -1,9 +1,16 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
+import { ContentScriptContext } from 'wxt/utils/content-script-context';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
-import { setCachedTimetable } from '../../src/core/storage/client';
+import {
+  getCachedGradeSummary,
+  setCachedTimetable,
+} from '../../src/core/storage/client';
 import { DEFAULT_SETTINGS } from '../../src/core/storage/schema';
-import { CgpaCalcPanel } from '../../src/features/cgpa-calc';
+import {
+  CgpaCalcPanel,
+  mountCgpaCalcUi,
+} from '../../src/features/cgpa-calc';
 import { parseGradeHistory } from '../../src/parsers/grades';
 import { parseTimetable } from '../../src/parsers/timetable';
 import gradeHistoryHtml from '../fixtures/grade-history.html?raw';
@@ -35,7 +42,7 @@ describe('CGPA & Target CGPA Planner Shadow DOM UI', () => {
 
     const currCgpaInput = screen.getByLabelText(/^Current CGPA$/i) as HTMLInputElement;
     const doneCreditsInput = screen.getByLabelText(/^Completed Credits$/i) as HTMLInputElement;
-    const targetCgpaInput = screen.getByLabelText(/^Target CGPA$/i) as HTMLInputElement;
+    const targetCgpaInput = screen.getByLabelText(/^Expected \/ Target CGPA$/i) as HTMLInputElement;
     const nextCreditsInput = screen.getByLabelText(/^Next Sem Credits$/i) as HTMLInputElement;
 
     expect(currCgpaInput.value).toBe('7.53');
@@ -93,7 +100,7 @@ describe('CGPA & Target CGPA Planner Shadow DOM UI', () => {
     expect(screen.getByTestId('live-sem-sgpa').textContent).toMatch(/\d+\.\d{2}/);
   });
 
-  it('masks CGPA and SGPA numbers when Privacy Mode is enabled', () => {
+  it('masks CGPA and SGPA numbers when Privacy Mode is enabled and toggles per-item eye button independently', () => {
     const gradeData = loadParsedGrades();
     render(
       <CgpaCalcPanel
@@ -105,7 +112,113 @@ describe('CGPA & Target CGPA Planner Shadow DOM UI', () => {
       />,
     );
 
-    expect(screen.getByTestId('required-sgpa').textContent).toBe('••••');
-    expect(screen.getByTestId('live-sem-sgpa').textContent).toBe('••••');
+    const requiredBox = screen.getByTestId('required-sgpa');
+    const semSgpaBox = screen.getByTestId('live-sem-sgpa');
+    expect(requiredBox.textContent).toBe('••••');
+    expect(semSgpaBox.textContent).toBe('••••');
+
+    const requiredEye = requiredBox.querySelector('button[aria-label*="Reveal" i]') as HTMLButtonElement;
+    expect(requiredEye).not.toBeNull();
+
+    // Clicking eye reveals ONLY Required SGPA while leaving Sem SGPA masked
+    fireEvent.click(requiredEye);
+    expect(requiredBox.textContent).toBe('10.03');
+    expect(semSgpaBox.textContent).toBe('••••');
+
+    // Target CGPA Planner input fields are also masked in Privacy Mode until their own eye toggle is clicked
+    const targetInput = screen.getByLabelText(/^Expected \/ Target CGPA$/i) as HTMLInputElement;
+    const currCgpaInput = screen.getByLabelText(/^Current CGPA$/i) as HTMLInputElement;
+    const doneCreditsInput = screen.getByLabelText(/^Completed Credits$/i) as HTMLInputElement;
+
+    expect(targetInput.value).toBe('••••');
+    expect(currCgpaInput.value).toBe('••••');
+    expect(doneCreditsInput.value).toBe('••••');
+
+    const revealCurrEye = screen.getByRole('button', {
+      name: /Reveal Current CGPA/i,
+    });
+    fireEvent.click(revealCurrEye);
+    expect((screen.getByLabelText(/^Current CGPA$/i) as HTMLInputElement).value).toBe('7.53');
+    expect(targetInput.value).toBe('••••');
+    expect(doneCreditsInput.value).toBe('••••');
+
+    // Clicking Hide Current CGPA masks it again
+    fireEvent.click(screen.getByRole('button', { name: /Hide Current CGPA/i }));
+    expect((screen.getByLabelText(/^Current CGPA$/i) as HTMLInputElement).value).toBe('••••');
+
+    // Clicking again hides Required SGPA back to masked
+    const hideEye = requiredBox.querySelector('button[aria-label*="Hide" i]') as HTMLButtonElement;
+    fireEvent.click(hideEye);
+    expect(requiredBox.textContent).toBe('••••');
+  });
+
+  it('caches parsed Grade History CGPA in chrome.storage.local, pre-fills Grades before semester selection, and applies responsive grid constraints', async () => {
+    // 1) Visit Grade History -> parses & caches 7.53 CGPA / 40 graded credits
+    document.body.innerHTML = gradeHistoryHtml;
+    const ctxHistory = new ContentScriptContext('test-cgpa-history');
+    const historyHandle = await mountCgpaCalcUi(ctxHistory, document, DEFAULT_SETTINGS);
+    expect(historyHandle).not.toBeNull();
+
+    const cached = await getCachedGradeSummary();
+    expect(cached).toMatchObject({
+      cgpa: 7.53,
+      creditsEarned: 42,
+      gradedCredits: 40,
+    });
+
+    const host = document.querySelector('vtop-helper-cgpa-calc');
+    const styleText = host?.shadowRoot?.querySelector('style')?.textContent ?? '';
+    expect(styleText).toContain('width: 100% !important');
+    expect(styleText).toContain('max-width: 100% !important');
+    expect(styleText).toContain('box-sizing: border-box');
+    expect(styleText).toContain('max-height: none');
+    expect(styleText).toContain('overflow: visible');
+    expect(styleText).toContain('grid-template-columns: 1fr');
+
+    historyHandle?.unmount();
+    ctxHistory.notifyInvalidated();
+
+    // 2) Visit Grades page before selecting a semester -> #studentGradeView has no summary table yet
+    document.body.innerHTML = `
+      <form id="studentGradeView">
+        <select id="semesterSubId"><option value="">-- Choose Semester --</option></select>
+      </form>
+    `;
+    const ctxGrades = new ContentScriptContext('test-cgpa-grades');
+    const gradesHandle = await mountCgpaCalcUi(ctxGrades, document, DEFAULT_SETTINGS);
+    expect(gradesHandle).not.toBeNull();
+
+    const gradesShadow = document.querySelector('vtop-helper-cgpa-calc')?.shadowRoot;
+    const currCgpaInput = gradesShadow?.querySelector('#vh-curr-cgpa') as HTMLInputElement;
+    const doneCreditsInput = gradesShadow?.querySelector('#vh-done-credits') as HTMLInputElement;
+    expect(currCgpaInput?.value).toBe('7.53');
+    expect(doneCreditsInput?.value).toBe('40');
+
+    gradesHandle?.unmount();
+    ctxGrades.notifyInvalidated();
+    document.body.innerHTML = '';
+  });
+
+  it('prevents duplicate mounts when mountCgpaCalcUi is invoked concurrently or repeatedly', async () => {
+    const parsedDoc = new DOMParser().parseFromString(gradeHistoryHtml, 'text/html');
+    document.body.innerHTML = parsedDoc.body.innerHTML;
+
+    const ctx = new ContentScriptContext('test-cgpa-dedupe');
+    const handles = await Promise.all([
+      mountCgpaCalcUi(ctx, document, DEFAULT_SETTINGS),
+      mountCgpaCalcUi(ctx, document, DEFAULT_SETTINGS),
+    ]);
+
+    expect(document.querySelectorAll('vtop-helper-cgpa-calc')).toHaveLength(1);
+    const fresh = await mountCgpaCalcUi(ctx, document, DEFAULT_SETTINGS);
+    expect(document.querySelectorAll('vtop-helper-cgpa-calc')).toHaveLength(1);
+    expect(fresh?.isConnected()).toBe(true);
+
+    for (const h of handles) {
+      h?.unmount();
+    }
+    fresh?.unmount();
+    ctx.notifyInvalidated();
+    document.body.innerHTML = '';
   });
 });

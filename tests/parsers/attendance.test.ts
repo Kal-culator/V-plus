@@ -74,4 +74,78 @@ describe('attendance DOM parser', () => {
       reason: 'no-attendance-rows',
     });
   });
+
+  it('accurately detects Lab (2x) from LAB/ELA/LO or L-slots and Theory (1x) even with MATLAB/Scalable in titles', () => {
+    const doc = makeDoc(`
+      <div id="viewStudentAttendance">
+        <select id="semesterSubId">
+          <option value="AP2026275" selected="selected">Winter 2026-27</option>
+        </select>
+        <table id="AttendanceDetailDataTable">
+          <tbody>
+            <tr>
+              <td>1</td><td>Gen</td>
+              <td>CSE3001 - Programming with MATLAB - Theory Only</td>
+              <td>AP1 - A1+TA1 - 101</td>
+              <td>FAC</td><td>5</td><td>6</td><td>83%</td><td>-</td>
+            </tr>
+            <tr>
+              <td>2</td><td>Gen</td>
+              <td>CSE3002 - Scalable Computing - ETH</td>
+              <td>AP2 - B1+TB1 - 102</td>
+              <td>FAC</td><td>4</td><td>5</td><td>80%</td><td>-</td>
+            </tr>
+            <tr>
+              <td>3</td><td>Gen</td>
+              <td>CSE3003 - Deep Learning Lab - ELA</td>
+              <td>AP3 - L11+L12+L31+L32 - 201</td>
+              <td>FAC</td><td>8</td><td>10</td><td>80%</td><td>-</td>
+            </tr>
+            <tr>
+              <td>4</td><td>Gen</td>
+              <td>PHY1001 - Engineering Mechanics - LO</td>
+              <td>AP4 - C1 - 202</td>
+              <td>FAC</td><td>4</td><td>4</td><td>100%</td><td>-</td>
+            </tr>
+            <tr>
+              <td>5</td><td>Gen</td>
+              <td>CSE3004 - Robotics Studio - Practical</td>
+              <td>AP5 - L21+L22 - 203</td>
+              <td>FAC</td><td>2</td><td>4</td><td>50%</td><td>-</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    `);
+
+    const result = parseAttendance(doc);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.data.courses[0]).toMatchObject({
+      courseCode: 'CSE3001',
+      courseType: 'THEORY',
+      defaultSessionWeight: 1,
+    });
+    expect(result.data.courses[1]).toMatchObject({
+      courseCode: 'CSE3002',
+      courseType: 'THEORY',
+      defaultSessionWeight: 1,
+    });
+    expect(result.data.courses[2]).toMatchObject({
+      courseCode: 'CSE3003',
+      courseType: 'LAB',
+      defaultSessionWeight: 2,
+    });
+    expect(result.data.courses[3]).toMatchObject({
+      courseCode: 'PHY1001',
+      courseType: 'LAB',
+      defaultSessionWeight: 2,
+    });
+    expect(result.data.courses[4]).toMatchObject({
+      courseCode: 'CSE3004',
+      courseType: 'LAB',
+      defaultSessionWeight: 2,
+    });
+  });
 });

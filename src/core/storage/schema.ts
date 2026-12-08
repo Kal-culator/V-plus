@@ -42,6 +42,14 @@ export interface CachedTimetable {
   courses?: CachedCourseSummary[];
 }
 
+export interface CachedGradeSummary {
+  cgpa: number;
+  creditsRegistered: number;
+  creditsEarned: number;
+  gradedCredits: number;
+  updatedAt: number;
+}
+
 export interface ExtensionSettings {
   features: FeatureFlags;
   attendanceTargetPercent: number;

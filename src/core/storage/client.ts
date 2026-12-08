@@ -2,6 +2,7 @@ import { storage } from 'wxt/utils/storage';
 import {
   DEFAULT_SETTINGS,
   normalizeSettings,
+  type CachedGradeSummary,
   type CachedTimetable,
   type ExtensionSettings,
   type FeatureKey,
@@ -10,6 +11,7 @@ import {
 
 const SETTINGS_STORAGE_KEY = 'local:vtop_settings_v1';
 const TIMETABLE_STORAGE_KEY = 'local:vtop_timetable_v1';
+const GRADE_SUMMARY_STORAGE_KEY = 'local:vtop_grade_summary_v1';
 
 const MIRROR_DARK_KEY = 'vtop_helper_dark';
 const MIRROR_PRIVACY_KEY = 'vtop_helper_privacy';
@@ -26,6 +28,13 @@ const settingsItem = storage.defineItem<ExtensionSettings>(SETTINGS_STORAGE_KEY,
 const timetableItem = storage.defineItem<CachedTimetable | null>(TIMETABLE_STORAGE_KEY, {
   fallback: null,
 });
+
+const gradeSummaryItem = storage.defineItem<CachedGradeSummary | null>(
+  GRADE_SUMMARY_STORAGE_KEY,
+  {
+    fallback: null,
+  },
+);
 
 let settingsWriteQueue: Promise<ExtensionSettings> = Promise.resolve(DEFAULT_SETTINGS);
 
@@ -143,4 +152,16 @@ export async function setCachedTimetable(
   timetable: CachedTimetable | null,
 ): Promise<void> {
   await timetableItem.setValue(timetable);
+}
+
+/** Read cached parsed CGPA & completed credits from chrome.storage.local. */
+export async function getCachedGradeSummary(): Promise<CachedGradeSummary | null> {
+  return gradeSummaryItem.getValue();
+}
+
+/** Persist parsed CGPA & completed credits summary to chrome.storage.local. */
+export async function setCachedGradeSummary(
+  summary: CachedGradeSummary | null,
+): Promise<void> {
+  await gradeSummaryItem.setValue(summary);
 }
