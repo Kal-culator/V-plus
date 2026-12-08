@@ -64,6 +64,8 @@ html[data-vtop-dark="true"] .SideBarMenuBtn,
 html[data-vtop-dark="true"] .menuFontStyle,
 html[data-vtop-dark="true"] .textColor1,
 html[data-vtop-dark="true"] .textColor2,
+html[data-vtop-dark="true"] #core-container .text-dark,
+html[data-vtop-dark="true"] #core-container .fg-black,
 html[data-vtop-dark="true"] .accordion-button,
 html[data-vtop-dark="true"] .accordion-item {
   background-color: transparent !important;
@@ -77,6 +79,8 @@ html[data-vtop-dark="true"] .box,
 html[data-vtop-dark="true"] .box-info,
 html[data-vtop-dark="true"] .box-body,
 html[data-vtop-dark="true"] .well,
+html[data-vtop-dark="true"] .list-group-item,
+html[data-vtop-dark="true"] .spotlight-background,
 html[data-vtop-dark="true"] .modal-content,
 html[data-vtop-dark="true"] .SideBarMenuDropDown,
 html[data-vtop-dark="true"] .dropdown-menu {
