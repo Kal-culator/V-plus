@@ -1,0 +1,136 @@
+:root {
+  color-scheme: light dark;
+  --ui-bg: #0f172a;
+  --ui-surface: #1e293b;
+  --ui-border: #334155;
+  --ui-text: #f8fafc;
+  --ui-muted: #94a3b8;
+  --ui-accent: #38bdf8;
+  --ui-danger: #f87171;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.vh-shell {
+  padding: 14px;
+}
+
+.vh-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.vh-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.vh-subtitle {
+  margin: 2px 0 0;
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+
+.vh-card {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.vh-toggle-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vh-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.vh-toggle-label {
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+}
+
+.vh-toggle-title {
+  font-weight: 600;
+}
+
+.vh-toggle-desc {
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+
+.vh-field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.vh-field-row:first-child {
+  margin-top: 0;
+}
+
+.vh-input {
+  width: 72px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-bg);
+  color: var(--ui-text);
+}
+
+.vh-btn {
+  border: 1px solid var(--ui-border);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  border-radius: 7px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.vh-btn:hover {
+  border-color: var(--ui-accent);
+}
+
+.vh-btn-danger {
+  border-color: var(--ui-danger);
+  color: var(--ui-danger);
+}
+
+.vh-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ui-muted);
+  font-size: 11px;
+}

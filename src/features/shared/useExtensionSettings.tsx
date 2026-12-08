@@ -1,0 +1,229 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import {
+  getSettings,
+  setFeatureEnabled,
+  updateSettings,
+  watchSettings,
+} from '../../core/storage/client';
+import {
+  DEFAULT_SETTINGS,
+  type ExtensionSettings,
+  type FeatureKey,
+  type SettingsPatch,
+} from '../../core/storage/schema';
+import { maskSensitiveValue } from '../privacy-mode';
+
+export interface FeatureCatalogEntry {
+  key: FeatureKey;
+  label: string;
+  description: string;
+}
+
+export const FEATURE_CATALOG: readonly FeatureCatalogEntry[] = [
+  {
+    key: 'darkMode',
+    label: 'Dark Mode',
+    description: 'Zero-flash dark theme across VTOP tables, cards, and modals.',
+  },
+  {
+    key: 'quickBar',
+    label: 'Top Quick-Access Bar',
+    description: 'Sticky Shadow DOM bar with Marks, Grades, Attendance, Outing & toggles.',
+  },
+  {
+    key: 'logout',
+    label: 'Fixed Logout Button',
+    description: 'Always-accessible logout in quick bar or standalone floating pill.',
+  },
+  {
+    key: 'privacyMode',
+    label: 'Privacy Mode',
+    description: 'Blur and mask Marks, Grades, and CGPA across VTOP and calculators.',
+  },
+  {
+    key: 'timetable',
+    label: 'Redesigned Timetable',
+    description: 'Color-coded weekly Theory/Lab schedule grid with native toggle.',
+  },
+  {
+    key: 'attendanceCalc',
+    label: 'Attendance Calculator',
+    description: 'Can Bunk / Need metrics with target switcher and live + / - simulation.',
+  },
+  {
+    key: 'cgpaCalc',
+    label: 'CGPA & Target Planner',
+    description: 'Target SGPA calculator and per-course semester grade sliders.',
+  },
+];
+
+export interface UseExtensionSettingsResult {
+  settings: ExtensionSettings;
+  loaded: boolean;
+  toggleFeature: (key: FeatureKey, enabled: boolean) => Promise<void>;
+  patchSettings: (patch: SettingsPatch) => Promise<void>;
+}
+
+/** Subscribe a Preact view to chrome.storage.local extension settings. */
+export function useExtensionSettings(): UseExtensionSettingsResult {
+  const [settings, setSettings] = useState<ExtensionSettings>(DEFAULT_SETTINGS);
+  const [loaded, setLoaded] = useState(false);
+  const mutatedRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    void getSettings().then((initial) => {
+      if (active && !mutatedRef.current) {
+        setSettings(initial);
+        setLoaded(true);
+      }
+    });
+    const unwatch = watchSettings((next) => {
+      if (active) {
+        setSettings(next);
+      }
+    });
+    return () => {
+      active = false;
+      unwatch();
+    };
+  }, []);
+
+  const toggleFeature = async (key: FeatureKey, enabled: boolean): Promise<void> => {
+    mutatedRef.current = true;
+    const next = await setFeatureEnabled(key, enabled);
+    setSettings(next);
+  };
+
+  const patchSettings = async (patch: SettingsPatch): Promise<void> => {
+    mutatedRef.current = true;
+    const next = await updateSettings(patch);
+    setSettings(next);
+  };
+
+  return { settings, loaded, toggleFeature, patchSettings };
+}
+
+interface AttendanceDefaultsFieldsProps {
+  idPrefix: string;
+  settings: ExtensionSettings;
+  onPatch: (patch: SettingsPatch) => Promise<void>;
+  ninePointerLabel: string;
+}
+
+/** Shared Attendance Target % and 9-Pointer controls reused across Popup and Options. */
+export function AttendanceDefaultsFields({
+  idPrefix,
+  settings,
+  onPatch,
+  ninePointerLabel,
+}: AttendanceDefaultsFieldsProps) {
+  return (
+    <>
+      <div className="vh-field-row">
+        <label htmlFor={`${idPrefix}-target-pct`}>Target Attendance %</label>
+        <input
+          id={`${idPrefix}-target-pct`}
+          className="vh-input"
+          type="number"
+          min={1}
+          max={100}
+          value={settings.attendanceTargetPercent}
+          onInput={(e) => {
+            const value = Number((e.currentTarget as HTMLInputElement).value);
+            if (Number.isFinite(value)) {
+              void onPatch({ attendanceTargetPercent: value });
+            }
+          }}
+        />
+      </div>
+      <div className="vh-field-row">
+        <label htmlFor={`${idPrefix}-nine-pointer`}>{ninePointerLabel}</label>
+        <input
+          id={`${idPrefix}-nine-pointer`}
+          type="checkbox"
+          checked={settings.isNinePointer}
+          onChange={(e) => {
+            void onPatch({
+              isNinePointer: (e.currentTarget as HTMLInputElement).checked,
+            });
+          }}
+        />
+      </div>
+    </>
+  );
+}
+
+interface FeatureToggleListProps {
+  settings: ExtensionSettings;
+  onToggle: (key: FeatureKey, enabled: boolean) => Promise<void>;
+  compact?: boolean;
+}
+
+/** Shared list of all 7 feature on/off toggles. */
+export function FeatureToggleList({
+  settings,
+  onToggle,
+  compact = false,
+}: FeatureToggleListProps) {
+  return (
+    <ul className="vh-toggle-list">
+      {FEATURE_CATALOG.map((item) => {
+        const checked = settings.features[item.key];
+        const id = `vh-feature-${item.key}`;
+        return (
+          <li key={item.key} className="vh-toggle-row">
+            <label htmlFor={id} className="vh-toggle-label">
+              <span className="vh-toggle-title">{item.label}</span>
+              {!compact && (
+                <span className="vh-toggle-desc">{item.description}</span>
+              )}
+            </label>
+            <input
+              id={id}
+              type="checkbox"
+              checked={checked}
+              onChange={(e) => {
+                void onToggle(item.key, (e.currentTarget as HTMLInputElement).checked);
+              }}
+            />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+interface SensitiveValueProps {
+  value: string;
+  privacyEnabled: boolean;
+  allowPeek: boolean;
+}
+
+/** Shadow-DOM friendly masked text helper honoring Privacy Mode and optional peek. */
+export function SensitiveValue({
+  value,
+  privacyEnabled,
+  allowPeek,
+}: SensitiveValueProps) {
+  const [peeked, setPeeked] = useState(false);
+
+  if (!privacyEnabled) {
+    return <span>{value}</span>;
+  }
+
+  const revealed = allowPeek && peeked;
+  return (
+    <span
+      className={`vh-sensitive ${revealed ? 'is-revealed' : 'is-masked'}`}
+      onClick={
+        allowPeek
+          ? () => setPeeked((prev) => !prev)
+          : undefined
+      }
+      title={allowPeek ? 'Click to peek' : undefined}
+    >
+      {revealed ? value : maskSensitiveValue(value, true)}
+    </span>
+  );
+}
