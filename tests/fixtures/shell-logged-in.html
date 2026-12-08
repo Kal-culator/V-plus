@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html>
+<body class="overflow-auto" style="padding-top: 61px; overflow: hidden; padding-right: 0px;">
+  <input type="hidden" name="authorizedIDX" id="authorizedIDX" value="22BCE0000">
+  <div class="container-fluid">
+    <div class="row">
+      <div class="col-xs-12 trim vh-100 vw-100" id="page_outline">
+        <div id="page-holder">
+          <nav class="navbar navbar-expand-lg py-0 navbar-light bg-light headerBackgroundColor fixed-top shadow" id="vtopHeader" style="padding-right: 0px;">
+            <div class="container-fluid ms-0 ps-2">
+              <button class="btn btn-sm bg-transparent d-none d-sm-block ms-0" type="button" data-bs-toggle="offcanvas" data-bs-target="#expandedSideBar" aria-controls="offcanvasExample">
+                <span class="text-light h4">☰ </span>
+              </button>
+              <a class="navbar-brand" href="javascript:void(0);">
+                <img src="/vtop/assets/img/VIT_AP_logo.png" width="170px" alt="">
+              </a>
+              <div class="collapse navbar-collapse" id="vtopHeaderBarControl">
+                <ul class="navbar-nav ms-auto mb-2 mb-lg-0">
+                  <li class="nav-item d-none d-sm-inline-block">
+                    <img src="/vtop/users/image/?id=22BCE0000" class="img-circle img_icon_size" alt="User Image">
+                  </li>
+                  <li class="nav-item dropdown d-none d-sm-inline-block">
+                    <a class="nav-link dropdown-toggle text-light" href="javascript:void(0);" id="navbarDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                      <span class="navbar-text text-light small fw-bold">22BCE0000 (STUDENT)</span>
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end headerBackgroundColor dropdownMenuBoxWidth" aria-labelledby="navbarDropdown">
+                      <li class="dropdown-item bg-transparent">
+                        <form class="text-center" id="logoutForm1" name="logoutForm1" method="post" action="/vtop/logout">
+                          <input type="hidden" name="_csrf" value="TOKEN_REDACTED">
+                          <input type="hidden" name="authorizedID" id="authorizedID" value="22BCE0000">
+                          <div class="d-grid gap-2">
+                            <button class="btn btn-sm btn-info" id="historyBtn1" type="button">Login History</button>
+                            <button class="btn btn-success" type="submit">Sign out</button>
+                          </div>
+                        </form>
+                      </li>
+                    </ul>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </nav>
+
+          <div class="hstack">
+            <div class="vh-100 btnBarColor bg-opacity-25 shadow d-none d-sm-block" id="sidePanel">
+              <div class="btn-toolbar mx-1" role="toolbar">
+                <div class="btn-group-vertical" role="group">
+                  <div class="btn-group dropend">
+                    <div class="dropdown-menu border-0 py-0 shadow-lg dropdownMenuBoxWidth text-nowrap SideBarMenuDropDown">
+                      <div class="fw-bold h6 py-3 text-center menuHeaderColor menuHeaderFontStyle"> Academics </div>
+                      <a data-url="academics/common/StudentTimeTable" class="dropdown-item menuFontStyle systemBtnMenu" href="javascript:void(0);">Time Table</a>
+                      <a data-url="academics/common/StudentAttendance" class="dropdown-item menuFontStyle systemBtnMenu" href="javascript:void(0);">Class Attendance</a>
+                    </div>
+                  </div>
+                  <div class="btn-group dropend">
+                    <div class="dropdown-menu border-0 py-0 shadow-lg dropdownMenuBoxWidth text-nowrap SideBarMenuDropDown">
+                      <div class="fw-bold h6 py-3 text-center menuHeaderColor menuHeaderFontStyle"> Examination </div>
+                      <a data-url="examinations/StudentMarkView" class="dropdown-item menuFontStyle systemBtnMenu" href="javascript:void(0);">Marks</a>
+                      <a data-url="examinations/examGradeView/StudentGradeView" class="dropdown-item menuFontStyle systemBtnMenu" href="javascript:void(0);">Grades</a>
+                      <a data-url="examinations/examGradeView/StudentGradeHistory" class="dropdown-item menuFontStyle systemBtnMenu" href="javascript:void(0);">Grade History</a>
+                    </div>
+                  </div>
+                  <div class="btn-group dropend">
+                    <div class="dropdown-menu border-0 py-0 shadow-lg dropdownMenuBoxWidth text-nowrap SideBarMenuDropDown">
+                      <div class="fw-bold h6 py-3 text-center menuHeaderColor menuHeaderFontStyle"> Hostels </div>
+                      <a data-url="hostel/StudentWeekendOuting" class="dropdown-item menuFontStyle systemBtnMenu" href="javascript:void(0);">Weekend Outing</a>
+                      <a data-url="hostel/StudentLeaveSelection" class="dropdown-item menuFontStyle systemBtnMenu" href="javascript:void(0);">General/Vacation Outing</a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="vh-100 vw-100 p-0 mx-0 mt-0" id="core-container">
+              <div class="overflow-auto vh-100 pb-5 mb-5 showBlock" id="b3wrapper">
+                <div class="bootstrap3-iso" id="page-wrapper">
+                  <div id="main-section"></div>
+                </div>
+              </div>
+              <div class="overflow-auto vh-100 pb-5 mb-5 noshow" id="b5wrapper">
+                <div class="w-100 mb-5" id="b5-pagewrapper"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="offcanvas offcanvas-start show" tabindex="-1" id="expandedSideBar" aria-labelledby="expandedSideBarLabel" role="dialog">
+            <div class="offcanvas-header headerBackgroundColor text-light">
+              <h5 class="offcanvas-title" id="expandedSideBarLabel">VTOP Menu</h5>
+            </div>
+            <div class="offcanvas-body">
+              <div class="accordion" id="accordianMenuHead_1001">
+                <div class="accordion-item border-0">
+                  <div id="acMenuCollapseHDG0067" class="accordion-collapse collapse">
+                    <div class="accordion-body py-0">
+                      <a data-url="academics/common/StudentTimeTable" class="dropdown-item menuFontStyle textColor2 systemMainMenu" href="javascript:void(0);">Time Table</a>
+                      <a data-url="academics/common/StudentAttendance" class="dropdown-item menuFontStyle textColor2 systemMainMenu" href="javascript:void(0);">Class Attendance</a>
+                    </div>
+                  </div>
+                </div>
+                <div class="accordion-item border-0">
+                  <div id="acMenuCollapseHDG0070" class="accordion-collapse collapse">
+                    <div class="accordion-body py-0">
+                      <a data-url="examinations/StudentMarkView" class="dropdown-item menuFontStyle textColor2 systemMainMenu" href="javascript:void(0);">Marks</a>
+                      <a data-url="examinations/examGradeView/StudentGradeView" class="dropdown-item menuFontStyle textColor2 systemMainMenu" href="javascript:void(0);">Grades</a>
+                      <a data-url="examinations/examGradeView/StudentGradeHistory" class="dropdown-item menuFontStyle textColor2 systemMainMenu" href="javascript:void(0);">Grade History</a>
+                    </div>
+                  </div>
+                </div>
+                <div class="accordion-item border-0">
+                  <div id="acMenuCollapseHDG0077" class="accordion-collapse collapse show">
+                    <div class="accordion-body py-0">
+                      <a data-url="hostel/StudentWeekendOuting" class="dropdown-item menuFontStyle textColor2 systemMainMenu" href="javascript:void(0);">Weekend Outing</a>
+                      <a data-url="hostel/StudentLeaveSelection" class="dropdown-item menuFontStyle textColor2 systemMainMenu" href="javascript:void(0);">General/Vacation Outing</a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

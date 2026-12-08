@@ -32,7 +32,12 @@ html[data-vtop-dark="true"] {
 html[data-vtop-dark="true"] body,
 html[data-vtop-dark="true"] .wrapper,
 html[data-vtop-dark="true"] .content-wrapper,
+html[data-vtop-dark="true"] #page_outline,
+html[data-vtop-dark="true"] #core-container,
+html[data-vtop-dark="true"] #b3wrapper,
+html[data-vtop-dark="true"] #b5wrapper,
 html[data-vtop-dark="true"] #page-wrapper,
+html[data-vtop-dark="true"] #b5-pagewrapper,
 html[data-vtop-dark="true"] main {
   background-color: var(--vh-bg) !important;
   color: var(--vh-text) !important;
@@ -41,11 +46,27 @@ html[data-vtop-dark="true"] main {
 html[data-vtop-dark="true"] .navbar,
 html[data-vtop-dark="true"] .navbar-default,
 html[data-vtop-dark="true"] .navbar-static-top,
+html[data-vtop-dark="true"] .headerBackgroundColor,
 html[data-vtop-dark="true"] header,
 html[data-vtop-dark="true"] .sidebar,
+html[data-vtop-dark="true"] #sidePanel,
+html[data-vtop-dark="true"] .btnBarColor,
+html[data-vtop-dark="true"] #expandedSideBar,
+html[data-vtop-dark="true"] .offcanvas,
+html[data-vtop-dark="true"] .offcanvas-body,
 html[data-vtop-dark="true"] aside {
   background-color: var(--vh-surface) !important;
   border-color: var(--vh-border) !important;
+  color: var(--vh-text) !important;
+}
+
+html[data-vtop-dark="true"] .SideBarMenuBtn,
+html[data-vtop-dark="true"] .menuFontStyle,
+html[data-vtop-dark="true"] .textColor1,
+html[data-vtop-dark="true"] .textColor2,
+html[data-vtop-dark="true"] .accordion-button,
+html[data-vtop-dark="true"] .accordion-item {
+  background-color: transparent !important;
   color: var(--vh-text) !important;
 }
 
@@ -53,8 +74,11 @@ html[data-vtop-dark="true"] .card,
 html[data-vtop-dark="true"] .panel,
 html[data-vtop-dark="true"] .panel-default,
 html[data-vtop-dark="true"] .box,
+html[data-vtop-dark="true"] .box-info,
+html[data-vtop-dark="true"] .box-body,
 html[data-vtop-dark="true"] .well,
 html[data-vtop-dark="true"] .modal-content,
+html[data-vtop-dark="true"] .SideBarMenuDropDown,
 html[data-vtop-dark="true"] .dropdown-menu {
   background-color: var(--vh-surface) !important;
   border-color: var(--vh-border) !important;
@@ -65,6 +89,8 @@ html[data-vtop-dark="true"] .card-header,
 html[data-vtop-dark="true"] .panel-heading,
 html[data-vtop-dark="true"] .modal-header,
 html[data-vtop-dark="true"] .modal-footer,
+html[data-vtop-dark="true"] .menuHeaderColor,
+html[data-vtop-dark="true"] .offcanvas-header,
 html[data-vtop-dark="true"] .box-header {
   background-color: var(--vh-surface-alt) !important;
   border-color: var(--vh-border) !important;
@@ -72,14 +98,18 @@ html[data-vtop-dark="true"] .box-header {
 }
 
 html[data-vtop-dark="true"] table,
-html[data-vtop-dark="true"] .table {
+html[data-vtop-dark="true"] .table,
+html[data-vtop-dark="true"] .customTable,
+html[data-vtop-dark="true"] .customTable-level1 {
   background-color: var(--vh-surface) !important;
   border-color: var(--vh-border) !important;
   color: var(--vh-text) !important;
 }
 
 html[data-vtop-dark="true"] .table > thead > tr > th,
-html[data-vtop-dark="true"] table thead th {
+html[data-vtop-dark="true"] table thead th,
+html[data-vtop-dark="true"] .tableHeader > td,
+html[data-vtop-dark="true"] .tableHeader-level1 > td {
   background-color: var(--vh-surface-alt) !important;
   border-color: var(--vh-border) !important;
   color: var(--vh-text) !important;
@@ -87,7 +117,10 @@ html[data-vtop-dark="true"] table thead th {
 
 html[data-vtop-dark="true"] .table > tbody > tr > td,
 html[data-vtop-dark="true"] .table > tbody > tr > th,
-html[data-vtop-dark="true"] table td {
+html[data-vtop-dark="true"] .tableContent > td,
+html[data-vtop-dark="true"] .tableContent-level1 > td,
+html[data-vtop-dark="true"] table td,
+html[data-vtop-dark="true"] output {
   border-color: var(--vh-border) !important;
   color: var(--vh-text) !important;
 }

@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  VITAP_TODO_SELECTORS,
   createVitapAdapter,
   type VitapSelectorMap,
 } from '../../src/adapters/vitap';
@@ -9,6 +8,35 @@ import { startVtopRouter } from '../../src/core/router';
 function makeDocument(html: string): Document {
   return new DOMParser().parseFromString(html, 'text/html');
 }
+
+const EMPTY_SELECTORS: VitapSelectorMap = {
+  loggedInMarkerSelector: null,
+  loginFormMarkerSelector: null,
+  contentRootSelector: null,
+  logoutTriggerSelector: null,
+  logoutFormSelector: null,
+  navTriggers: {
+    marks: null,
+    grades: null,
+    attendance: null,
+    'outing-weekend': null,
+    'outing-general': null,
+  },
+  pageMarkers: {
+    timetable: null,
+    attendance: null,
+    marks: null,
+    'grade-history': null,
+    'outing-weekend': null,
+    'outing-general': null,
+  },
+  privacySensitiveSelectors: {
+    marks: [],
+    grades: [],
+    cgpa: [],
+    identity: [],
+  },
+};
 
 const TEST_SELECTORS: VitapSelectorMap = {
   loggedInMarkerSelector: '#vtop-sidebar',
@@ -39,9 +67,9 @@ const TEST_SELECTORS: VitapSelectorMap = {
   },
 };
 
-describe('vitap adapter (TODO stubs and injected selectors)', () => {
-  it('defaults all real VTOP selectors to null TODO stubs and fails gracefully without throwing', () => {
-    const adapter = createVitapAdapter(VITAP_TODO_SELECTORS);
+describe('vitap adapter (null stubs and injected selectors)', () => {
+  it('handles null selector stubs gracefully without throwing', () => {
+    const adapter = createVitapAdapter(EMPTY_SELECTORS);
     const doc = makeDocument('<html><body><div id="anything">Hello</div></body></html>');
 
     expect(adapter.isLoggedIn(doc)).toBe(false);

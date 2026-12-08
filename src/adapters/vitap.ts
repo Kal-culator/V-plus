@@ -42,35 +42,48 @@ export interface VitapSelectorMap {
 }
 
 /**
- * Intentionally unpopulated selector stubs.
- * Every selector must come from verified HTML fixtures in tests/fixtures/ — never guess.
+ * Verified VIT-AP VTOP selectors from tests/fixtures/shell-logged-in.html and marks.html.
+ * Unverified page markers and grade/cgpa selectors remain explicit TODO stubs until fixtures arrive.
  */
-export const VITAP_TODO_SELECTORS: VitapSelectorMap = {
-  loggedInMarkerSelector: null, // TODO(tests/fixtures/shell-logged-in.html): sidebar or navbar marker
+export const VITAP_SELECTORS: VitapSelectorMap = {
+  loggedInMarkerSelector: '#authorizedIDX, #vtopHeader',
   loginFormMarkerSelector: null, // TODO(tests/fixtures/login.html): login form marker
-  contentRootSelector: null, // TODO(tests/fixtures/shell-logged-in.html): AJAX content root container
-  logoutTriggerSelector: null, // TODO(tests/fixtures/shell-logged-in.html): native logout button/link
-  logoutFormSelector: null, // TODO(tests/fixtures/shell-logged-in.html): native logout form
+  contentRootSelector: '#core-container',
+  logoutTriggerSelector:
+    '#logoutForm1 button[type="submit"], form[action="/vtop/logout"] button[type="submit"]',
+  logoutFormSelector: '#logoutForm1, form[action="/vtop/logout"]',
   navTriggers: {
-    marks: null, // TODO(tests/fixtures/shell-logged-in.html): sidebar Marks item
-    grades: null, // TODO(tests/fixtures/shell-logged-in.html): sidebar Grades/Grade History item
-    attendance: null, // TODO(tests/fixtures/shell-logged-in.html): sidebar Attendance item
-    'outing-weekend': null, // TODO(tests/fixtures/shell-logged-in.html): sidebar Weekend Outing item
-    'outing-general': null, // TODO(tests/fixtures/shell-logged-in.html): sidebar General Outing item
+    marks:
+      '#expandedSideBar a.systemMainMenu[data-url="examinations/StudentMarkView"], #sidePanel a[data-url="examinations/StudentMarkView"]',
+    grades:
+      '#expandedSideBar a.systemMainMenu[data-url="examinations/examGradeView/StudentGradeView"], #sidePanel a[data-url="examinations/examGradeView/StudentGradeView"]',
+    attendance:
+      '#expandedSideBar a.systemMainMenu[data-url="academics/common/StudentAttendance"], #sidePanel a[data-url="academics/common/StudentAttendance"]',
+    'outing-weekend':
+      '#expandedSideBar a.systemMainMenu[data-url="hostel/StudentWeekendOuting"], #sidePanel a[data-url="hostel/StudentWeekendOuting"]',
+    'outing-general':
+      '#expandedSideBar a.systemMainMenu[data-url="hostel/StudentLeaveSelection"], #sidePanel a[data-url="hostel/StudentLeaveSelection"]',
   },
   pageMarkers: {
     timetable: null, // TODO(tests/fixtures/timetable.html): timetable container/table marker
     attendance: null, // TODO(tests/fixtures/attendance.html): attendance container/table marker
-    marks: null, // TODO(tests/fixtures/marks.html): marks container/table marker
+    marks: '#studentMarkView',
     'grade-history': null, // TODO(tests/fixtures/grade-history.html): grade history marker
-    'outing-weekend': null, // TODO(tests/fixtures/shell-logged-in.html): weekend outing view marker
-    'outing-general': null, // TODO(tests/fixtures/shell-logged-in.html): general outing view marker
+    'outing-weekend': null, // TODO(tests/fixtures/outing-weekend.html): weekend outing view marker
+    'outing-general': null, // TODO(tests/fixtures/outing-general.html): general outing view marker
   },
   privacySensitiveSelectors: {
-    marks: [], // TODO(tests/fixtures/marks.html): marks value cells
+    marks: [
+      '#studentMarkView .tableContent-level1 td:nth-child(6)',
+      '#studentMarkView .tableContent-level1 td:nth-child(7)',
+    ],
     grades: [], // TODO(tests/fixtures/grade-history.html): grade cells
     cgpa: [], // TODO(tests/fixtures/grade-history.html): CGPA/SGPA summary values
-    identity: [], // TODO(tests/fixtures/shell-logged-in.html): student name / reg no badge
+    identity: [
+      '#navbarDropdown .navbar-text',
+      '.navbar-nav .navbar-text',
+      'img[src*="/vtop/users/image/"]',
+    ],
   },
 };
 
@@ -91,12 +104,21 @@ function safeQuery(root: ParentNode, selector: string | null): HTMLElement | nul
   if (!selector) {
     return null;
   }
-  try {
-    const match = root.querySelector(selector);
-    return match instanceof HTMLElement ? match : null;
-  } catch {
-    return null;
+  for (const part of selector.split(',')) {
+    const trimmed = part.trim();
+    if (!trimmed) {
+      continue;
+    }
+    try {
+      const match = root.querySelector(trimmed);
+      if (match instanceof HTMLElement) {
+        return match;
+      }
+    } catch {
+      // Try next fallback selector.
+    }
   }
+  return null;
 }
 
 function safeQueryAll(root: ParentNode, selectors: readonly string[]): HTMLElement[] {
@@ -119,9 +141,9 @@ function safeQueryAll(root: ParentNode, selectors: readonly string[]): HTMLEleme
   return [...seen];
 }
 
-/** Build a VTOP DOM adapter bound to an explicit selector map (defaults to TODO stubs). */
+/** Build a VTOP DOM adapter bound to an explicit selector map (defaults to verified VITAP_SELECTORS). */
 export function createVitapAdapter(
-  selectors: VitapSelectorMap = VITAP_TODO_SELECTORS,
+  selectors: VitapSelectorMap = VITAP_SELECTORS,
 ): VitapAdapter {
   const isLoggedIn = (doc: Document): boolean => {
     if (safeQuery(doc, selectors.loginFormMarkerSelector)) {
