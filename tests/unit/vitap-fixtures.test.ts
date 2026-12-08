@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { vitapAdapter } from '../../src/adapters/vitap';
+import attendanceHtml from '../fixtures/attendance.html?raw';
+import gradeHistoryHtml from '../fixtures/grade-history.html?raw';
 import marksHtml from '../fixtures/marks.html?raw';
 import shellHtml from '../fixtures/shell-logged-in.html?raw';
 import timetableHtml from '../fixtures/timetable.html?raw';
@@ -22,6 +24,12 @@ describe('vitapAdapter against real shell-logged-in, marks, and timetable fixtur
 
     const ttDoc = loadShellWithContent(timetableHtml);
     expect(vitapAdapter.detectPage(ttDoc)).toBe('timetable');
+
+    const attDoc = loadShellWithContent(attendanceHtml);
+    expect(vitapAdapter.detectPage(attDoc)).toBe('attendance');
+
+    const gradeDoc = loadShellWithContent(gradeHistoryHtml);
+    expect(vitapAdapter.detectPage(gradeDoc)).toBe('grade-history');
   });
 
   it('triggers Marks, Grades, Attendance, and Outing (Weekend / General) sidebar items', () => {
@@ -81,5 +89,22 @@ describe('vitapAdapter against real shell-logged-in, marks, and timetable fixtur
       includeIdentity: true,
     });
     expect(withIdentity.length).toBeGreaterThan(withoutIdentity.length);
+  });
+
+  it('selects grades, CGPA summary, and identity cells on grade-history fixture for Privacy Mode', () => {
+    const doc = loadShellWithContent(gradeHistoryHtml);
+
+    const withoutIdentity = vitapAdapter.getSensitiveElements(doc, {
+      includeIdentity: false,
+    });
+    // 12 course grades + 1 nested level1 grade + 11 CGPA summary cells = 24
+    expect(withoutIdentity).toHaveLength(24);
+    expect(withoutIdentity.some((el) => el.textContent?.trim() === '7.53')).toBe(true);
+    expect(withoutIdentity.some((el) => el.textContent?.trim() === 'MALE')).toBe(false);
+
+    const withIdentity = vitapAdapter.getSensitiveElements(doc, {
+      includeIdentity: true,
+    });
+    expect(withIdentity.some((el) => el.textContent?.trim() === 'STUDENT_NAME')).toBe(true);
   });
 });

@@ -1,0 +1,112 @@
+<div id="main-section">
+  <section class="content">
+    <div class="col-sm-12">
+      <div class="box box-info">
+        <div class="box-header with-border">
+          <h3 class="box-title">Student Attendance Details</h3>
+        </div>
+        <div class="box-body">
+          <form class="form-horizontal" method="post" id="viewStudentAttendance" name="viewStudentAttendance" autocomplete="off">
+            <input type="hidden" name="_csrf" value="TOKEN_REDACTED">
+            <input type="hidden" name="authorizedID" id="authorizedID" value="22BCE0000">
+            <div class="form-groups">
+              <label for="semesterSubId" class="col-md-3 control-label">Semester</label>
+              <div class="col-md-9 form-group">
+                <select class="form-select" name="semesterSubId" id="semesterSubId">
+                  <option value="" selected="selected">-- Choose Semester --</option>
+                  <option value="AP2026275">Winter Semester 2026-27 - AMR</option>
+                  <option value="AP2026272">Fall Semester 2026-27 - AMR</option>
+                </select>
+              </div>
+            </div>
+          </form>
+
+          <div class="form-group" id="loadMyFragment">
+            <div class="form-group" id="getStudentDetails">
+              <div class="col-sm-12 form-group table-responsive">
+                <table id="AttendanceDetailDataTable" class="table table-bordered table-hover responsive">
+                  <thead>
+                    <tr style="background-color: #3c8dbc; border-color: #fff; color: #fff;">
+                      <td><b>Sl.No.</b></td>
+                      <td><b>Class Group</b></td>
+                      <td><b>Course Detail</b></td>
+                      <td><b>Class Detail</b></td>
+                      <td><b>Faculty Detail</b></td>
+                      <td><b>Attended Classes</b></td>
+                      <td><b>Total Classes</b></td>
+                      <td><b>Attendance Percentage</b></td>
+                      <td><b>Debar Status</b></td>
+                      <td><b>Attendance Detail</b></td>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><span>1</span></td>
+                      <td><span>General (Semester)</span></td>
+                      <td><span>CSE1005 - Software Engineering - Theory Only</span></td>
+                      <td><span>AP2026275000144 - A2+TA2+TAA2 - 511</span></td>
+                      <td><span>FACULTY_SE - SCOPE</span></td>
+                      <td><span>3</span></td>
+                      <td><span>3</span></td>
+                      <td><span><span style="color: green; font-size: 20px;">100%</span></span></td>
+                      <td><span>-</span></td>
+                      <td><a id="studentAttendanceDetilShow_0" href="javascript:void(0);">Show</a></td>
+                    </tr>
+                    <tr>
+                      <td><span>2</span></td>
+                      <td><span>General (Semester)</span></td>
+                      <td><span>CSE1021 - Foundations of Blockchain Technology - Theory Only</span></td>
+                      <td><span>AP2026275000814 - C2+TCC2 - 214</span></td>
+                      <td><span>FACULTY_BC - SCOPE</span></td>
+                      <td><span>0</span></td>
+                      <td><span>0</span></td>
+                      <td><span><span style="color: red; font-size: 20px;">0%</span></span></td>
+                      <td><span>-</span></td>
+                      <td><a id="studentAttendanceDetilShow_1" href="javascript:void(0);">Show</a></td>
+                    </tr>
+                    <tr>
+                      <td><span>3</span></td>
+                      <td><span>General (Semester)</span></td>
+                      <td><span>CSE2007 - Database Management Systems - Embedded Theory</span></td>
+                      <td><span>AP2026275000387 - B2+TB2 - 407</span></td>
+                      <td><span>FACULTY_DB_TH - SCOPE</span></td>
+                      <td><span>2</span></td>
+                      <td><span>4</span></td>
+                      <td><span><span style="color: red; font-size: 20px;">50%</span></span></td>
+                      <td><span>-</span></td>
+                      <td><a id="studentAttendanceDetilShow_2" href="javascript:void(0);">Show</a></td>
+                    </tr>
+                    <tr>
+                      <td><span>4</span></td>
+                      <td><span>General (Semester)</span></td>
+                      <td><span>MAT1010 - Probability and Statistics - Embedded Lab</span></td>
+                      <td><span>AP2026275001461 - L3+L4 - 121</span></td>
+                      <td><span>FACULTY_MAT_LAB - SAS</span></td>
+                      <td><span>2</span></td>
+                      <td><span>2</span></td>
+                      <td><span><span style="color: green; font-size: 20px;">100%</span></span></td>
+                      <td><span>-</span></td>
+                      <td><a id="studentAttendanceDetilShow_3" href="javascript:void(0);">Show</a></td>
+                    </tr>
+                    <tr>
+                      <td><span>5</span></td>
+                      <td><span>General (Semester)</span></td>
+                      <td><span>STS2011 - Qualitative and Quantitative Skills Practice - II - Theory Only</span></td>
+                      <td><span>AP2026275000011 - A1+TA1 - 324</span></td>
+                      <td><span>FACULTY_STS - VISH</span></td>
+                      <td><span>6</span></td>
+                      <td><span>8</span></td>
+                      <td><span><span style="color: green; font-size: 20px;">75%</span></span></td>
+                      <td><span>-</span></td>
+                      <td><a id="studentAttendanceDetilShow_4" href="javascript:void(0);">Show</a></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>

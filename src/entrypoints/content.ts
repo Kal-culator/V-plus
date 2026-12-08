@@ -1,8 +1,17 @@
+import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 import { defineContentScript } from 'wxt/utils/define-content-script';
-import { vitapAdapter } from '../adapters/vitap';
+import { vitapAdapter, type VtopPageKind } from '../adapters/vitap';
 import { startVtopRouter } from '../core/router';
 import { getSettings, watchSettings } from '../core/storage/client';
 import type { ExtensionSettings } from '../core/storage/schema';
+import {
+  mountAttendanceCalcUi,
+  type AttendanceCalcMountHandle,
+} from '../features/attendance-calc';
+import {
+  mountCgpaCalcUi,
+  type CgpaCalcMountHandle,
+} from '../features/cgpa-calc';
 import { applyDarkMode } from '../features/dark-mode';
 import { mountStandaloneLogout } from '../features/logout';
 import { applyPrivacyMode } from '../features/privacy-mode';
@@ -15,6 +24,31 @@ import {
   type TimetableMountHandle,
 } from '../features/timetable';
 
+type PageMountHandle =
+  | TimetableMountHandle
+  | AttendanceCalcMountHandle
+  | CgpaCalcMountHandle;
+
+type PageFeatureKey = 'timetable' | 'attendanceCalc' | 'cgpaCalc';
+
+const PAGE_FEATURE_MOUNT: Partial<
+  Record<
+    VtopPageKind,
+    {
+      feature: PageFeatureKey;
+      mount: (
+        ctx: ContentScriptContext,
+        doc: Document,
+        settings: ExtensionSettings,
+      ) => Promise<PageMountHandle | null>;
+    }
+  >
+> = {
+  timetable: { feature: 'timetable', mount: mountTimetableUi },
+  attendance: { feature: 'attendanceCalc', mount: mountAttendanceCalcUi },
+  'grade-history': { feature: 'cgpaCalc', mount: mountCgpaCalcUi },
+};
+
 export default defineContentScript({
   matches: ['https://vtop.vitap.ac.in/*'],
   runAt: 'document_idle',
@@ -23,7 +57,7 @@ export default defineContentScript({
     let invalidated = false;
     let quickBarHandle: QuickBarMountHandle | null = null;
     let standaloneLogoutCleanup: (() => void) | null = null;
-    let timetableHandle: TimetableMountHandle | null = null;
+    let activePageHandle: PageMountHandle | null = null;
     let shellSyncQueue: Promise<void> = Promise.resolve();
 
     const syncNativeOverlays = () => {
@@ -94,9 +128,10 @@ export default defineContentScript({
 
         let cancelled = false;
         let activeUnmount: (() => void) | null = null;
+        const entry = PAGE_FEATURE_MOUNT[route.page];
 
-        if (route.page === 'timetable' && currentSettings.features.timetable) {
-          void mountTimetableUi(ctx, document, currentSettings).then((handle) => {
+        if (entry && currentSettings.features[entry.feature]) {
+          void entry.mount(ctx, document, currentSettings).then((handle) => {
             if (!handle) {
               return;
             }
@@ -104,18 +139,15 @@ export default defineContentScript({
               handle.unmount();
               return;
             }
-            timetableHandle = handle;
+            activePageHandle = handle;
             activeUnmount = () => {
-              if (timetableHandle === handle) {
-                timetableHandle = null;
+              if (activePageHandle === handle) {
+                activePageHandle = null;
               }
               handle.unmount();
             };
           });
         }
-
-        // Attendance Calculator & CGPA Calculator mount here once
-        // tests/fixtures/attendance.html and grade-history.html are supplied.
 
         return () => {
           cancelled = true;
@@ -138,7 +170,7 @@ export default defineContentScript({
       if (pageFeatureChanged) {
         router.refresh();
       } else {
-        timetableHandle?.update(next);
+        activePageHandle?.update(next);
       }
     });
 
@@ -150,8 +182,8 @@ export default defineContentScript({
       quickBarHandle = null;
       standaloneLogoutCleanup?.();
       standaloneLogoutCleanup = null;
-      timetableHandle?.unmount();
-      timetableHandle = null;
+      activePageHandle?.unmount();
+      activePageHandle = null;
     });
   },
 });

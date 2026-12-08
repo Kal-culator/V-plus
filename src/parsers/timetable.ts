@@ -3,6 +3,11 @@ import type {
   TimetableDay,
   TimetableSlot,
 } from '../core/storage/schema';
+import {
+  classifyCourseType,
+  cleanText,
+  parseSemesterLabel,
+} from './shared';
 
 export interface ParsedTimetableCourse {
   courseCode: string;
@@ -44,53 +49,6 @@ const VALID_DAYS = new Set<TimetableDay>([
 ]);
 
 const TIME_PATTERN = /^\d{2}:\d{2}$/;
-
-function cleanText(el: Element | null | undefined): string {
-  return (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
-}
-
-function classifyCourseType(raw: string): CourseKind {
-  const upper = raw.toUpperCase();
-  if (upper.includes('LAB') || upper === 'ELA' || upper === 'LA' || upper === 'LO') {
-    return 'LAB';
-  }
-  if (upper.includes('PROJECT') || upper === 'EPJ' || upper === 'PJ') {
-    return 'PROJECT';
-  }
-  if (upper.includes('THEORY') || upper === 'TH' || upper === 'ETH' || upper === 'TO') {
-    return 'THEORY';
-  }
-  return 'OTHER';
-}
-
-function parseSemesterLabel(doc: Document, classNbrs: readonly string[]): string | null {
-  const select = doc.querySelector('#semesterSubId');
-  if (!(select instanceof HTMLSelectElement)) {
-    return null;
-  }
-  const options = [...select.options];
-  const explicit = options.find((opt) => opt.selected && opt.value.trim() !== '');
-  if (explicit) {
-    return cleanText(explicit);
-  }
-  if (select.value.trim() !== '') {
-    const byValue = options.find((opt) => opt.value === select.value);
-    if (byValue) {
-      return cleanText(byValue);
-    }
-  }
-  // VTOP AJAX fragments sometimes leave "--Choose Semester--" selected in DOM;
-  // match the longest semester option code prefix present on Class Nbr values.
-  const sortedByLen = options
-    .filter((opt) => opt.value.trim() !== '')
-    .sort((a, b) => b.value.length - a.value.length);
-  for (const opt of sortedByLen) {
-    if (classNbrs.some((nbr) => nbr.startsWith(opt.value))) {
-      return cleanText(opt);
-    }
-  }
-  return null;
-}
 
 function parseRegisteredCourses(doc: Document): {
   courses: ParsedTimetableCourse[];

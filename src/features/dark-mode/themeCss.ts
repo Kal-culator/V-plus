@@ -143,6 +143,13 @@ html[data-vtop-dark="true"] #timeTableStyle td[bgcolor="#CCFF33"] {
   color: #a7f3d0 !important;
 }
 
+html[data-vtop-dark="true"] #AttendanceDetailDataTable thead tr,
+html[data-vtop-dark="true"] #StudentCourseDetailDataTable thead tr,
+html[data-vtop-dark="true"] #studentGradeView .table thead tr {
+  background-color: var(--vh-surface-alt) !important;
+  color: var(--vh-text) !important;
+}
+
 html[data-vtop-dark="true"] .table-striped > tbody > tr:nth-of-type(odd) {
   background-color: rgba(255, 255, 255, 0.03) !important;
 }

@@ -66,9 +66,9 @@ export const VITAP_SELECTORS: VitapSelectorMap = {
   },
   pageMarkers: {
     timetable: '#studentTimeTable',
-    attendance: null, // TODO(tests/fixtures/attendance.html): attendance container/table marker
+    attendance: '#viewStudentAttendance',
     marks: '#studentMarkView',
-    'grade-history': null, // TODO(tests/fixtures/grade-history.html): grade history marker
+    'grade-history': '#studentGradeView',
     'outing-weekend': null, // TODO(tests/fixtures/outing-weekend.html): weekend outing view marker
     'outing-general': null, // TODO(tests/fixtures/outing-general.html): general outing view marker
   },
@@ -77,12 +77,17 @@ export const VITAP_SELECTORS: VitapSelectorMap = {
       '#studentMarkView .tableContent-level1 td:nth-child(6)',
       '#studentMarkView .tableContent-level1 td:nth-child(7)',
     ],
-    grades: [], // TODO(tests/fixtures/grade-history.html): grade cells
-    cgpa: [], // TODO(tests/fixtures/grade-history.html): CGPA/SGPA summary values
+    grades: [
+      '#studentGradeView .col-md-12:nth-of-type(2) tr.tableContent:not([id^="detailsView_"]) > td:nth-child(6)',
+      '#studentGradeView .tableContent-level1 > td:nth-child(5)',
+    ],
+    cgpa: ['#studentGradeView .box table.table tbody tr td'],
     identity: [
       '#navbarDropdown .navbar-text',
       '.navbar-nav .navbar-text',
       'img[src*="/vtop/users/image/"]',
+      '#studentGradeView .col-md-12:nth-of-type(1) tr.tableContent > td:nth-child(1)',
+      '#studentGradeView .col-md-12:nth-of-type(1) tr.tableContent > td:nth-child(2)',
     ],
   },
 };
