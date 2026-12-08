@@ -65,7 +65,7 @@ export const VITAP_SELECTORS: VitapSelectorMap = {
       '#expandedSideBar a.systemMainMenu[data-url="hostel/StudentLeaveSelection"], #sidePanel a[data-url="hostel/StudentLeaveSelection"]',
   },
   pageMarkers: {
-    timetable: null, // TODO(tests/fixtures/timetable.html): timetable container/table marker
+    timetable: '#studentTimeTable',
     attendance: null, // TODO(tests/fixtures/attendance.html): attendance container/table marker
     marks: '#studentMarkView',
     'grade-history': null, // TODO(tests/fixtures/grade-history.html): grade history marker

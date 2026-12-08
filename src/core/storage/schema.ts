@@ -25,10 +25,21 @@ export interface TimetableSlot {
   faculty: string;
 }
 
+export interface CachedCourseSummary {
+  courseCode: string;
+  courseTitle: string;
+  courseType: CourseKind;
+  credits: number;
+  slot: string;
+  venue: string;
+  faculty: string;
+}
+
 export interface CachedTimetable {
   semesterLabel: string | null;
   updatedAt: number;
   slots: TimetableSlot[];
+  courses?: CachedCourseSummary[];
 }
 
 export interface ExtensionSettings {

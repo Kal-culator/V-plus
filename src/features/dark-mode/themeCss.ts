@@ -123,10 +123,24 @@ html[data-vtop-dark="true"] .table > tbody > tr > td,
 html[data-vtop-dark="true"] .table > tbody > tr > th,
 html[data-vtop-dark="true"] .tableContent > td,
 html[data-vtop-dark="true"] .tableContent-level1 > td,
+html[data-vtop-dark="true"] #timeTableStyle td,
 html[data-vtop-dark="true"] table td,
 html[data-vtop-dark="true"] output {
   border-color: var(--vh-border) !important;
   color: var(--vh-text) !important;
+}
+
+html[data-vtop-dark="true"] #timeTableStyle tr,
+html[data-vtop-dark="true"] #timeTableStyle td,
+html[data-vtop-dark="true"] .tt-toolbar,
+html[data-vtop-dark="true"] .tt-note {
+  background-color: var(--vh-surface) !important;
+  color: var(--vh-text) !important;
+}
+
+html[data-vtop-dark="true"] #timeTableStyle td[bgcolor="#CCFF33"] {
+  background-color: #1d3b2f !important;
+  color: #a7f3d0 !important;
 }
 
 html[data-vtop-dark="true"] .table-striped > tbody > tr:nth-of-type(odd) {

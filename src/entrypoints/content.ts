@@ -10,6 +10,10 @@ import {
   mountQuickBar,
   type QuickBarMountHandle,
 } from '../features/quick-bar';
+import {
+  mountTimetableUi,
+  type TimetableMountHandle,
+} from '../features/timetable';
 
 export default defineContentScript({
   matches: ['https://vtop.vitap.ac.in/*'],
@@ -19,6 +23,7 @@ export default defineContentScript({
     let invalidated = false;
     let quickBarHandle: QuickBarMountHandle | null = null;
     let standaloneLogoutCleanup: (() => void) | null = null;
+    let timetableHandle: TimetableMountHandle | null = null;
     let shellSyncQueue: Promise<void> = Promise.resolve();
 
     const syncNativeOverlays = () => {
@@ -86,16 +91,55 @@ export default defineContentScript({
       onRouteChange: (route) => {
         syncNativeOverlays();
         syncShellUi(route.loggedIn);
-        // Timetable, Attendance Calculator, and CGPA Calculator panels mount here
-        // once tests/fixtures/timetable.html, attendance.html, and grade-history.html are provided.
+
+        let cancelled = false;
+        let activeUnmount: (() => void) | null = null;
+
+        if (route.page === 'timetable' && currentSettings.features.timetable) {
+          void mountTimetableUi(ctx, document, currentSettings).then((handle) => {
+            if (!handle) {
+              return;
+            }
+            if (cancelled || invalidated) {
+              handle.unmount();
+              return;
+            }
+            timetableHandle = handle;
+            activeUnmount = () => {
+              if (timetableHandle === handle) {
+                timetableHandle = null;
+              }
+              handle.unmount();
+            };
+          });
+        }
+
+        // Attendance Calculator & CGPA Calculator mount here once
+        // tests/fixtures/attendance.html and grade-history.html are supplied.
+
+        return () => {
+          cancelled = true;
+          activeUnmount?.();
+          activeUnmount = null;
+        };
       },
     });
 
-    const unwatch = watchSettings((next) => {
+    const unwatch = watchSettings((next, prev) => {
       currentSettings = next;
       syncNativeOverlays();
       syncShellUi(vitapAdapter.isLoggedIn(document));
-      router.refresh();
+
+      const pageFeatureChanged =
+        next.features.timetable !== prev.features.timetable ||
+        next.features.attendanceCalc !== prev.features.attendanceCalc ||
+        next.features.cgpaCalc !== prev.features.cgpaCalc;
+
+      if (pageFeatureChanged) {
+        router.refresh();
+      } else {
+        timetableHandle?.update(next);
+      }
     });
 
     ctx.onInvalidated(() => {
@@ -106,6 +150,8 @@ export default defineContentScript({
       quickBarHandle = null;
       standaloneLogoutCleanup?.();
       standaloneLogoutCleanup = null;
+      timetableHandle?.unmount();
+      timetableHandle = null;
     });
   },
 });

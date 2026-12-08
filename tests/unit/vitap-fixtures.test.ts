@@ -2,27 +2,30 @@ import { describe, expect, it, vi } from 'vitest';
 import { vitapAdapter } from '../../src/adapters/vitap';
 import marksHtml from '../fixtures/marks.html?raw';
 import shellHtml from '../fixtures/shell-logged-in.html?raw';
+import timetableHtml from '../fixtures/timetable.html?raw';
 
-function loadShellWithMarks(): Document {
+function loadShellWithContent(fragmentHtml: string): Document {
   const doc = new DOMParser().parseFromString(shellHtml, 'text/html');
   const pageWrapper = doc.querySelector('#page-wrapper');
   if (pageWrapper) {
-    pageWrapper.innerHTML = marksHtml;
+    pageWrapper.innerHTML = fragmentHtml;
   }
   return doc;
 }
 
-describe('vitapAdapter against real shell-logged-in and marks fixtures', () => {
-  it('detects logged-in shell, #core-container root, and marks page', () => {
-    const doc = loadShellWithMarks();
+describe('vitapAdapter against real shell-logged-in, marks, and timetable fixtures', () => {
+  it('detects logged-in shell, #core-container root, marks page, and timetable page', () => {
+    const marksDoc = loadShellWithContent(marksHtml);
+    expect(vitapAdapter.isLoggedIn(marksDoc)).toBe(true);
+    expect(vitapAdapter.getContentRoot(marksDoc)?.id).toBe('core-container');
+    expect(vitapAdapter.detectPage(marksDoc)).toBe('marks');
 
-    expect(vitapAdapter.isLoggedIn(doc)).toBe(true);
-    expect(vitapAdapter.getContentRoot(doc)?.id).toBe('core-container');
-    expect(vitapAdapter.detectPage(doc)).toBe('marks');
+    const ttDoc = loadShellWithContent(timetableHtml);
+    expect(vitapAdapter.detectPage(ttDoc)).toBe('timetable');
   });
 
   it('triggers Marks, Grades, Attendance, and Outing (Weekend / General) sidebar items', () => {
-    const doc = loadShellWithMarks();
+    const doc = loadShellWithContent(marksHtml);
 
     const targets = [
       ['marks', 'examinations/StudentMarkView'],
@@ -46,7 +49,7 @@ describe('vitapAdapter against real shell-logged-in and marks fixtures', () => {
   });
 
   it('triggers VTOP native logout button inside #logoutForm1', () => {
-    const doc = loadShellWithMarks();
+    const doc = loadShellWithContent(marksHtml);
     const logoutBtn = doc.querySelector('#logoutForm1 button[type="submit"]');
     expect(logoutBtn).not.toBeNull();
 
@@ -58,7 +61,7 @@ describe('vitapAdapter against real shell-logged-in and marks fixtures', () => {
   });
 
   it('selects scored and weightage mark cells (and optionally student identity) for Privacy Mode', () => {
-    const doc = loadShellWithMarks();
+    const doc = loadShellWithContent(marksHtml);
 
     const withoutIdentity = vitapAdapter.getSensitiveElements(doc, {
       includeIdentity: false,

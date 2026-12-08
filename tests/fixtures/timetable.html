@@ -1,0 +1,251 @@
+<div id="main-section">
+  <section class="content">
+    <div class="row">
+      <div class="col-xs-12">
+        <div class="box box-info">
+          <div class="box-header with-border">
+            <h3 class="box-title"><i class="fa fa-calendar"></i> Time Table</h3>
+          </div>
+          <div class="box-body">
+            <form class="form-horizontal" method="post" id="studentTimeTable" name="studentTimeTable" autocomplete="off">
+              <input type="hidden" name="_csrf" value="TOKEN_REDACTED">
+              <input type="hidden" name="authorizedID" id="authorizedID" value="22BCE0000">
+              <div class="form-group">
+                <label for="semesterSubId" class="col-sm-3 control-label">Semester</label>
+                <div class="col-sm-9">
+                  <select class="form-control" name="semesterSubId" id="semesterSubId">
+                    <option value="">--Choose Semester--</option>
+                    <option value="AP2026275" selected="selected">Winter Semester 2026-27</option>
+                    <option value="AP2026272">Fall Semester 2026-27</option>
+                  </select>
+                </div>
+              </div>
+            </form>
+
+            <div class="form-group" id="loadMyFragment">
+              <div id="getStudentDetails">
+                <input type="hidden" id="invoiceNum" value="TOKEN_REDACTED">
+                <div class="table-responsive">
+                  <table class="table table-bordered table-condensed tt-table tt-wrap">
+                    <thead>
+                      <tr>
+                        <th>Select</th>
+                        <th>Sl.No</th>
+                        <th>Class Group</th>
+                        <th>Course</th>
+                        <th>L T P J C</th>
+                        <th>Category</th>
+                        <th>Course Option</th>
+                        <th>Class Nbr</th>
+                        <th>Slot - <br>Venue</th>
+                        <th>Faculty Details</th>
+                        <th>Registered / Updated Date &amp; Time</th>
+                        <th>Attendance Date - Type</th>
+                        <th>Status &amp; Ref No</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td class="tt-c"><input type="checkbox" class="tt-chk" checked="checked" disabled="disabled"></td>
+                        <td class="tt-c">1</td>
+                        <td class="tt-l">General (Semester)</td>
+                        <td class="tt-c">
+                          <div>CSE1005 - Software Engineering</div>
+                          <div style="font-weight: bolder;"> ( Theory Only ) </div>
+                        </td>
+                        <td class="tt-c tt-nowrap">4 0 0 0 4.0</td>
+                        <td class="tt-c"><span>-</span></td>
+                        <td class="tt-c"><div>Regular</div></td>
+                        <td class="tt-c">AP2026275000144</td>
+                        <td class="tt-c">
+                          <div>A2+TA2+TAA2 - </div>
+                          <div style="font-weight: bolder;">511-CB</div>
+                        </td>
+                        <td class="tt-l">
+                          <div>FACULTY_SE - </div>
+                          <div style="font-weight: bolder;">SCOPE</div>
+                        </td>
+                        <td class="tt-c tt-nowrap">02-Nov-2026 16:02</td>
+                        <td class="tt-c tt-nowrap"><span>03-Nov-2026</span><br><strong>- Manual</strong></td>
+                        <td class="tt-l"><span style="color:red;">Subject to Offering</span></td>
+                      </tr>
+                      <tr>
+                        <td class="tt-c"><input type="checkbox" class="tt-chk" checked="checked" disabled="disabled"></td>
+                        <td class="tt-c">2</td>
+                        <td class="tt-l">General (Semester)</td>
+                        <td class="tt-c">
+                          <div>MAT1010 - Probability and Statistics</div>
+                          <div style="font-weight: bolder;"> ( Embedded Theory ) </div>
+                        </td>
+                        <td class="tt-c tt-nowrap">3 0 0 0 3.0</td>
+                        <td class="tt-c"><span>-</span></td>
+                        <td class="tt-c"><div>Regular</div></td>
+                        <td class="tt-c">AP2026275001543</td>
+                        <td class="tt-c">
+                          <div>D2+TD2 - </div>
+                          <div style="font-weight: bolder;">324-CB</div>
+                        </td>
+                        <td class="tt-l">
+                          <div>FACULTY_MAT_TH - </div>
+                          <div style="font-weight: bolder;">SAS</div>
+                        </td>
+                        <td class="tt-c tt-nowrap">02-Nov-2026 16:06</td>
+                        <td class="tt-c tt-nowrap"><span>03-Nov-2026</span><br><strong>- Manual</strong></td>
+                        <td class="tt-l"><span style="color:red;">Subject to Offering</span></td>
+                      </tr>
+                      <tr>
+                        <td class="tt-c"><input type="checkbox" class="tt-chk" checked="checked" disabled="disabled"></td>
+                        <td class="tt-c">3</td>
+                        <td class="tt-l">General (Semester)</td>
+                        <td class="tt-c">
+                          <div>MAT1010 - Probability and Statistics</div>
+                          <div style="font-weight: bolder;"> ( Embedded Lab ) </div>
+                        </td>
+                        <td class="tt-c tt-nowrap">0 0 2 0 1.0</td>
+                        <td class="tt-c"><span>-</span></td>
+                        <td class="tt-c"><div>Regular</div></td>
+                        <td class="tt-c">AP2026275001461</td>
+                        <td class="tt-c">
+                          <div>L3+L4 - </div>
+                          <div style="font-weight: bolder;">121-CB</div>
+                        </td>
+                        <td class="tt-l">
+                          <div>FACULTY_MAT_LAB - </div>
+                          <div style="font-weight: bolder;">SAS</div>
+                        </td>
+                        <td class="tt-c tt-nowrap">02-Nov-2026 16:06</td>
+                        <td class="tt-c tt-nowrap"><span>03-Nov-2026</span><br><strong>- Manual</strong></td>
+                        <td class="tt-l"><span style="color:red;">Subject to Offering</span></td>
+                      </tr>
+                      <tr>
+                        <td class="tt-c"><input type="checkbox" class="tt-chk" checked="checked" disabled="disabled"></td>
+                        <td class="tt-c">4</td>
+                        <td class="tt-l">General (Semester)</td>
+                        <td class="tt-c">
+                          <div>MGT1040 - Entrepreneurship</div>
+                          <div style="font-weight: bolder;"> ( Embedded Project ) </div>
+                        </td>
+                        <td class="tt-c tt-nowrap">0 0 0 2 1.0</td>
+                        <td class="tt-c"><span>-</span></td>
+                        <td class="tt-c"><div>Regular</div></td>
+                        <td class="tt-c">AP2026275002117</td>
+                        <td class="tt-c">
+                          <div>F2+TF2 - </div>
+                          <div style="font-weight: bolder;">NIL-ONL</div>
+                        </td>
+                        <td class="tt-l">
+                          <div>FACULTY_MGT - </div>
+                          <div style="font-weight: bolder;">VISH</div>
+                        </td>
+                        <td class="tt-c tt-nowrap">05-Dec-2026 20:38</td>
+                        <td class="tt-c tt-nowrap"><span>06-Dec-2026</span><br><strong>- Manual</strong></td>
+                        <td class="tt-l"><span style="color:red;">Subject to Offering</span></td>
+                      </tr>
+                      <tr>
+                        <td class="tt-c"><input type="checkbox" class="tt-chk" checked="checked" disabled="disabled"></td>
+                        <td class="tt-c">5</td>
+                        <td class="tt-l">General (Semester)</td>
+                        <td class="tt-c">
+                          <div>STS2011 - Qualitative and Quantitative Skills Practice - II</div>
+                          <div style="font-weight: bolder;"> ( Theory Only ) </div>
+                        </td>
+                        <td class="tt-c tt-nowrap">3 0 0 0 1.0</td>
+                        <td class="tt-c"><span>-</span></td>
+                        <td class="tt-c"><div>Regular</div></td>
+                        <td class="tt-c">AP2026275000011</td>
+                        <td class="tt-c">
+                          <div>A1+TA1 - </div>
+                          <div style="font-weight: bolder;">324-CB</div>
+                        </td>
+                        <td class="tt-l">
+                          <div>FACULTY_STS - </div>
+                          <div style="font-weight: bolder;">VISH</div>
+                        </td>
+                        <td class="tt-c tt-nowrap">05-Dec-2026 20:57</td>
+                        <td class="tt-c tt-nowrap"><span>06-Dec-2026</span><br><strong>- Manual</strong></td>
+                        <td class="tt-l"><span style="color:red;">Subject to Offering</span></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="tt-credits">Total Number Of Credits: <b>10.0</b></div>
+
+                <div class="table-responsive" id="ttview" style="margin-top: 20px;">
+                  <table id="timeTableStyle" class="w3-table-all w3-card-4 w3-hoverable">
+                    <tbody>
+                      <tr>
+                        <td rowspan="2">THEORY</td>
+                        <td>Start</td>
+                        <td>08:00</td><td>09:00</td><td>09:01</td><td>10:00</td><td>10:01</td><td>11:00</td><td>11:01</td><td>12:00</td><td>12:01</td><td>-</td>
+                        <td>Lunch</td>
+                        <td>14:00</td><td>14:01</td><td>15:00</td><td>15:01</td><td>16:00</td><td>16:01</td><td>17:00</td><td>17:01</td><td>18:00</td><td>-</td>
+                      </tr>
+                      <tr>
+                        <td>End</td>
+                        <td>08:50</td><td>09:50</td><td>09:51</td><td>10:50</td><td>10:51</td><td>11:50</td><td>11:51</td><td>12:50</td><td>12:51</td><td>-</td>
+                        <td>Lunch</td>
+                        <td>14:50</td><td>14:51</td><td>15:50</td><td>15:51</td><td>16:50</td><td>16:51</td><td>17:50</td><td>17:51</td><td>18:50</td><td>-</td>
+                      </tr>
+                      <tr>
+                        <td rowspan="2">LAB</td>
+                        <td>Start</td>
+                        <td>08:00</td><td>08:50</td><td>08:51</td><td>09:50</td><td>09:51</td><td>10:40</td><td>10:41</td><td>11:40</td><td>11:41</td><td>12:30</td>
+                        <td>Lunch</td>
+                        <td>14:00</td><td>14:01</td><td>14:50</td><td>14:51</td><td>15:50</td><td>15:51</td><td>16:40</td><td>16:41</td><td>17:40</td><td>18:30</td>
+                      </tr>
+                      <tr>
+                        <td>End</td>
+                        <td>08:50</td><td>09:40</td><td>09:41</td><td>10:40</td><td>10:41</td><td>11:30</td><td>11:31</td><td>12:30</td><td>12:31</td><td>13:10</td>
+                        <td>Lunch</td>
+                        <td>14:50</td><td>14:51</td><td>15:40</td><td>15:41</td><td>16:40</td><td>16:41</td><td>17:30</td><td>17:31</td><td>18:30</td><td>19:10</td>
+                      </tr>
+                      <tr>
+                        <td rowspan="2">TUE</td>
+                        <td>THEORY</td>
+                        <td>TFF1</td><td>A1-STS2011-TH-324-CB-ALL</td><td>-</td><td>B1</td><td>-</td><td>TC1</td><td>G1</td><td>D1</td><td>-</td><td>-</td>
+                        <td>Lunch</td>
+                        <td>F2</td><td>-</td><td>A2-CSE1005-TH-511-CB-ALL</td><td>-</td><td>B2</td><td>-</td><td>TC2</td><td>G2</td><td>TDD2</td><td>-</td>
+                      </tr>
+                      <tr>
+                        <td>LAB</td>
+                        <td>L1</td><td>L2</td><td>--</td><td>L3-MAT1010-ELA-121-CB-ALL</td><td>--</td><td>L4-MAT1010-ELA-121-CB-ALL</td><td>--</td><td>L5</td><td>--</td><td>L6</td>
+                        <td>Lunch</td>
+                        <td>L31</td><td>--</td><td>L32</td><td>--</td><td>L33</td><td>-</td><td>L34</td><td>--</td><td>L35</td><td>L36</td>
+                      </tr>
+                      <tr>
+                        <td rowspan="2">WED</td>
+                        <td>THEORY</td>
+                        <td>TGG1</td><td>D1</td><td>-</td><td>F1</td><td>-</td><td>E1</td><td>SC2</td><td>B1</td><td>-</td><td>-</td>
+                        <td>Lunch</td>
+                        <td>D2-MAT1010-ETH-324-CB-ALL</td><td>-</td><td>TF2</td><td>G2</td><td>E2</td><td>SC1</td><td>B2</td><td>-</td><td>TCC2</td><td>-</td>
+                      </tr>
+                      <tr>
+                        <td>LAB</td>
+                        <td>L7</td><td>L8</td><td>--</td><td>L9</td><td>--</td><td>L10</td><td>--</td><td>L11</td><td>--</td><td>L12</td>
+                        <td>Lunch</td>
+                        <td>L37</td><td>--</td><td>L38</td><td>--</td><td>L39</td><td>--</td><td>L40</td><td>--</td><td>L41</td><td>L42</td>
+                      </tr>
+                      <tr>
+                        <td rowspan="2">SAT</td>
+                        <td>THEORY</td>
+                        <td>TDD1</td><td>E1</td><td>SE2</td><td>C1</td><td>-</td><td>TF1</td><td>G1</td><td>A1-STS2011-TH-324-CB-ALL</td><td>-</td><td>-</td>
+                        <td>Lunch</td>
+                        <td>D2-MAT1010-ETH-324-CB-ALL</td><td>-</td><td>E2</td><td>SD1</td><td>TAA2-CSE1005-TH-511-CB-ALL</td><td>ECS</td><td>TBB2</td><td>CLUB</td><td>TGG2</td><td>-</td>
+                      </tr>
+                      <tr>
+                        <td>LAB</td>
+                        <td>L25</td><td>L26</td><td>--</td><td>L27</td><td>--</td><td>L28</td><td>--</td><td>L29</td><td>--</td><td>L30</td>
+                        <td>Lunch</td>
+                        <td>L55</td><td>--</td><td>L56</td><td>--</td><td>L57</td><td>--</td><td>L58</td><td>--</td><td>L59</td><td>L60</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
