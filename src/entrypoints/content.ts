@@ -1,3 +1,10 @@
+import '../features/timetable-tools';
+import '../features/insights';
+import '../features/next-class';
+import '../features/remember-semester';
+import '../features/command-palette';
+import '../features/dark-mode/avatarFix';
+import '../features/semester-filter';
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { vitapAdapter, type VtopPageKind } from '../adapters/vitap';

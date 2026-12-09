@@ -1,4 +1,7 @@
 import { DARK_THEME_CSS } from './themeCss';
+import { OUTING_CSS } from './outingCss';
+import { SLEEK_CSS } from './sleekCss';
+import { CHROME_CSS } from './chromeCss';
 
 const DARK_STYLE_ATTR = 'data-vtop-helper-style';
 const DARK_STYLE_VALUE = 'dark';
@@ -187,6 +190,175 @@ function isHtmlElement(el: Element, win: Window): el is HTMLElement {
   );
 }
 
+const HOVER_BOUND_ATTR = 'data-vh-sidebar-hover';
+const SIDEBAR_ITEM_SELECTOR = '#sidePanel .btn-group-vertical > *';
+const HOVER_OPEN_DELAY_MS = 160;
+const HOVER_COOLDOWN_MS = 700;
+const VERIFY_MS = 450;
+
+/**
+ * Opens sidebar items on hover by forwarding a normal click.
+ * Open/closed state is read from the DOM: the first time an item is toggled we learn which
+ * element is its menu (the largest element whose visibility changed), then check it directly.
+ */
+function bindSidebarHover(doc: Document): void {
+  const root = doc.documentElement;
+  if (root.hasAttribute(HOVER_BOUND_ATTR)) {
+    return;
+  }
+  root.setAttribute(HOVER_BOUND_ATTR, 'true');
+
+  const win = doc.defaultView;
+  if (!win || !win.matchMedia('(hover: hover)').matches) {
+    return;
+  }
+
+  type Snapshot = Map<Element, number>;
+  const panels = new WeakMap<HTMLElement, Element>();
+  let openItem: HTMLElement | null = null;
+  let timer: number | undefined;
+  let busyUntil = 0;
+
+  const debug = (...args: unknown[]): void => {
+    try {
+      if (win.localStorage.getItem('vhHoverDebug') === '1') {
+        console.debug('[vh-hover]', ...args);
+      }
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const itemFrom = (target: EventTarget | null): HTMLElement | null => {
+    const el = target as Element | null;
+    if (!el || typeof el.closest !== 'function') {
+      return null;
+    }
+    return el.closest(SIDEBAR_ITEM_SELECTOR) as HTMLElement | null;
+  };
+
+  const isShown = (el: Element): boolean => {
+    const h = el as HTMLElement;
+    return el.isConnected && h.offsetWidth > 0 && h.offsetHeight > 0;
+  };
+
+  const snapshot = (): Snapshot => {
+    const map: Snapshot = new Map();
+    if (!doc.body) {
+      return map;
+    }
+    const palette = doc.getElementById('vh-palette');
+    for (const el of doc.body.querySelectorAll<HTMLElement>('*')) {
+      if (el.offsetWidth > 0 && el.offsetHeight > 0 && !(palette && palette.contains(el))) {
+        map.set(el, el.offsetWidth * el.offsetHeight);
+      }
+    }
+    return map;
+  };
+
+  /** Largest element that became visible or hidden between two snapshots. */
+  const biggestChange = (before: Snapshot, after: Snapshot): Element | null => {
+    let best: Element | null = null;
+    let bestArea = 0;
+    for (const [el, area] of after) {
+      if (!before.has(el) && area > bestArea) {
+        best = el;
+        bestArea = area;
+      }
+    }
+    for (const [el, area] of before) {
+      if (!after.has(el) && el.isConnected && area > bestArea) {
+        best = el;
+        bestArea = area;
+      }
+    }
+    return best;
+  };
+
+  const isOpen = (item: HTMLElement): boolean => {
+    const panel = panels.get(item);
+    if (panel && panel.isConnected) {
+      return isShown(panel);
+    }
+    const expanded = item.getAttribute('aria-expanded');
+    if (expanded !== null) {
+      return expanded === 'true';
+    }
+    if (/\b(show|open|expanded)\b/.test(item.className)) {
+      return true;
+    }
+    return item === openItem;
+  };
+
+  // Real (trusted) clicks: update the fallback state and learn the item's menu element.
+  doc.addEventListener(
+    'click',
+    (event) => {
+      if (!event.isTrusted) {
+        return;
+      }
+      const item = itemFrom(event.target);
+      openItem = item ? (item === openItem ? null : item) : null;
+      busyUntil = win.performance.now() + 250;
+      if (item) {
+        const before = snapshot();
+        win.setTimeout(() => {
+          const cand = biggestChange(before, snapshot());
+          if (cand) {
+            panels.set(item, cand);
+          }
+          debug('learned from click', !!cand);
+        }, VERIFY_MS);
+      }
+    },
+    true,
+  );
+
+  doc.addEventListener('mouseover', (event) => {
+    const item = itemFrom(event.target);
+    if (!item || itemFrom((event as MouseEvent).relatedTarget) === item) {
+      return;
+    }
+    win.clearTimeout(timer);
+    timer = win.setTimeout(() => {
+      if (!item.isConnected || !item.matches(':hover')) {
+        return;
+      }
+      const now = win.performance.now();
+      if (now < busyUntil || isOpen(item)) {
+        debug('skip', now < busyUntil ? 'cooldown' : 'already open');
+        return;
+      }
+      busyUntil = now + HOVER_COOLDOWN_MS;
+      openItem = item;
+      const before = snapshot();
+      debug('hover-click');
+      item.click();
+      win.setTimeout(() => {
+        const cand = biggestChange(before, snapshot());
+        if (cand) {
+          panels.set(item, cand);
+        }
+        const closedIt = !!cand && !isShown(cand);
+        debug('verify', !!cand, closedIt ? 'we closed it -> reopening' : 'ok');
+        if (closedIt && item.isConnected && item.matches(':hover')) {
+          busyUntil = win.performance.now() + HOVER_COOLDOWN_MS;
+          openItem = item;
+          item.click();
+        }
+      }, VERIFY_MS);
+    }, HOVER_OPEN_DELAY_MS);
+  });
+
+  doc.addEventListener('mouseout', (event) => {
+    const item = itemFrom(event.target);
+    if (!item || itemFrom((event as MouseEvent).relatedTarget) === item) {
+      return;
+    }
+    win.clearTimeout(timer);
+  });
+}
+
 /**
  * Runtime computed-style sanitizer for AJAX-injected VTOP fragments whose inline
  * or local <style> tags evade static CSS overrides. Safe and idempotent inside router.suppress().
@@ -272,7 +444,8 @@ export function clearDarkModeDomAttributes(doc: Document): void {
  * Safe to invoke at document_start before <body> exists.
  */
 export function applyDarkMode(doc: Document, enabled: boolean): void {
-  ensureStyleElement(doc, DARK_STYLE_VALUE, DARK_THEME_CSS);
+  bindSidebarHover(doc);
+  ensureStyleElement(doc, DARK_STYLE_VALUE, DARK_THEME_CSS + SLEEK_CSS + OUTING_CSS + CHROME_CSS);
   if (enabled) {
     doc.documentElement.dataset.vtopDark = 'true';
     sanitizeDarkModeDom(doc);

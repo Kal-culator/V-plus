@@ -462,6 +462,18 @@ const TIMETABLE_SHADOW_CSS = `
     overflow: hidden;
     text-overflow: ellipsis;
     max-width: 100%;
+    flex-shrink: 0;
+  }
+
+  .vh-tt-block-faculty {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 10.5px;
+    font-weight: 500;
+    color: #cbd5e1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .vh-tt-kind-THEORY {
@@ -1102,6 +1114,11 @@ export function TimetableGrid({
                           <span className="vh-tt-room-pill">
                             {slot.venue ? `${slot.venue} • ${slot.slot}` : slot.slot}
                           </span>
+                          {slot.faculty && (
+                            <span className="vh-tt-block-faculty" title={slot.faculty}>
+                              {slot.faculty}
+                            </span>
+                          )}
                         </div>
                       </button>
                     );
