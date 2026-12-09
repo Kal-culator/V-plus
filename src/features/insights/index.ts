@@ -1,0 +1,2 @@
+import './attendance';
+import './marks';
