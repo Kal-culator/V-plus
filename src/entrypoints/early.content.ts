@@ -7,6 +7,7 @@ import {
 } from '../core/storage/client';
 import { applyDarkMode } from '../features/dark-mode';
 import { applyEarlyPrivacyAttributes } from '../features/privacy-mode';
+import { tryAutoStudentLogin } from '../features/auto-student-login';
 
 export default defineContentScript({
   matches: ['https://vtop.vitap.ac.in/*'],
@@ -17,6 +18,7 @@ export default defineContentScript({
     applyDarkMode(document, mirror.darkMode);
     applyEarlyPrivacyAttributes(document, mirror.privacyMode, false);
 
+    let invalidated = false;
     const syncFromSettings = (
       settings: Awaited<ReturnType<typeof getSettings>>,
     ) => {
@@ -32,10 +34,38 @@ export default defineContentScript({
       );
     };
 
-    void getSettings().then(syncFromSettings).catch(() => {});
+    const scheduleAutoLogin = (
+      settings: Awaited<ReturnType<typeof getSettings>>,
+    ) => {
+      if (invalidated || !settings.features.autoStudentLogin) {
+        return;
+      }
+      const run = () => {
+        if (!invalidated) {
+          tryAutoStudentLogin(document, {
+            enabled: settings.features.autoStudentLogin,
+          });
+        }
+      };
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', run, { once: true });
+      } else {
+        run();
+      }
+    };
+
+    void getSettings()
+      .then((settings) => {
+        syncFromSettings(settings);
+        scheduleAutoLogin(settings);
+      })
+      .catch(() => {});
     const unwatch = watchSettings((next) => {
       syncFromSettings(next);
     });
-    ctx.onInvalidated(unwatch);
+    ctx.onInvalidated(() => {
+      invalidated = true;
+      unwatch();
+    });
   },
 });

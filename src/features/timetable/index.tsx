@@ -5,7 +5,7 @@ import {
   createShadowRootUi,
   type ShadowRootContentScriptUi,
 } from 'wxt/utils/content-script-ui/shadow-root';
-import { setCachedTimetable, updateSettings } from '../../core/storage/client';
+import { updateSettings, upsertCachedTimetable } from '../../core/storage/client';
 import type {
   CourseKind,
   ExtensionSettings,
@@ -450,10 +450,10 @@ const TIMETABLE_SHADOW_CSS = `
   .vh-tt-room-pill {
     display: inline-flex;
     align-items: center;
-    padding: 2px 7px;
-    border-radius: 6px;
-    background: rgba(9, 13, 22, 0.52);
-    border: 1px solid rgba(148, 163, 184, 0.18);
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: rgba(15, 23, 42, 0.28);
+    border: 0;
     color: #e2e8f0;
     font-size: 10.5px;
     font-weight: 600;
@@ -607,6 +607,209 @@ const TIMETABLE_SHADOW_CSS = `
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
+
+  .vh-tt-root[data-theme="light"] {
+    background: #ffffff;
+    color: #0f172a;
+    border-color: #e2e8f0;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-title {
+    color: #0f172a;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-meta {
+    color: #64748b;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-status-pill {
+    border-color: rgba(2, 132, 199, 0.32);
+    background: rgba(14, 165, 233, 0.1);
+    color: #0369a1;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-status-pill.is-live {
+    border-color: rgba(22, 163, 74, 0.38);
+    background: rgba(34, 197, 94, 0.12);
+    color: #15803d;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-filters {
+    background: #f1f5f9;
+    border-color: #e2e8f0;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-filter-btn {
+    color: #475569;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-filter-btn:hover {
+    color: #0f172a;
+    background: rgba(15, 23, 42, 0.06);
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-filter-btn[aria-pressed="true"] {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    color: #0f172a;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-btn {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-btn:hover {
+    border-color: #0284c7;
+    background: rgba(14, 165, 233, 0.08);
+    box-shadow: none;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-calendar-scroll {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-head-row {
+    background: #f1f5f9;
+    border-bottom-color: #e2e8f0;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-axis-head {
+    color: #475569;
+    border-right-color: #e2e8f0;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-day-head {
+    border-right-color: #e2e8f0;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-day-head.is-today {
+    background: linear-gradient(180deg, rgba(16, 185, 129, 0.14), rgba(6, 182, 212, 0.04));
+    box-shadow: inset 0 -2px 0 #10b981;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-day-short {
+    color: #0f172a;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-day-full {
+    color: #475569;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-pill-today {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.36);
+    color: #047857;
+    box-shadow: none;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-axis {
+    background: #f8fafc;
+    border-right-color: #e2e8f0;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-hour-label {
+    color: #64748b;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-day-col {
+    border-right-color: #e2e8f0;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-day-col.is-today {
+    background: rgba(16, 185, 129, 0.04);
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-hour-line {
+    background: #e2e8f0;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-block {
+    color: #0f172a;
+    backdrop-filter: none;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-block:hover {
+    filter: brightness(0.97);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-block-title {
+    color: #0f172a;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-block-time {
+    color: #334155;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-room-pill {
+    background: rgba(255, 255, 255, 0.84);
+    border-color: rgba(15, 23, 42, 0.12);
+    color: #1e293b;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-kind-THEORY {
+    background: rgba(14, 165, 233, 0.14);
+    color: #0369a1;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-kind-LAB {
+    background: rgba(16, 185, 129, 0.16);
+    color: #047857;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-kind-PROJECT,
+  .vh-tt-root[data-theme="light"] .vh-tt-kind-OTHER {
+    background: rgba(245, 158, 11, 0.18);
+    color: #b45309;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-pill-live {
+    background: rgba(34, 197, 94, 0.16);
+    color: #15803d;
+    border-color: rgba(22, 163, 74, 0.32);
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-pill-next {
+    background: rgba(14, 165, 233, 0.14);
+    color: #0369a1;
+    border-color: rgba(2, 132, 199, 0.28);
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-modal-backdrop {
+    background: rgba(15, 23, 42, 0.45);
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-detail-card {
+    background: #ffffff;
+    border-color: #e2e8f0;
+    color: #0f172a;
+    box-shadow: 0 24px 48px rgba(15, 23, 42, 0.18);
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-detail-title,
+  .vh-tt-root[data-theme="light"] .vh-tt-detail-val {
+    color: #0f172a;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-detail-code {
+    color: #475569;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-close-btn {
+    border-color: #cbd5e1;
+    background: #f1f5f9;
+    color: #334155;
+  }
+
+  .vh-tt-root[data-theme="light"] .vh-tt-detail-item {
+    border-color: #e2e8f0;
+    background: #f8fafc;
+  }
 `;
 
 interface CoursePalette {
@@ -615,7 +818,7 @@ interface CoursePalette {
   border: string;
 }
 
-const COURSE_PALETTES: readonly CoursePalette[] = [
+const COURSE_PALETTES_DARK: readonly CoursePalette[] = [
   { accent: '#3b82f6', bg: 'rgba(59, 130, 246, 0.15)', border: 'rgba(59, 130, 246, 0.36)' },
   { accent: '#10b981', bg: 'rgba(16, 185, 129, 0.15)', border: 'rgba(16, 185, 129, 0.36)' },
   { accent: '#8b5cf6', bg: 'rgba(139, 92, 246, 0.16)', border: 'rgba(139, 92, 246, 0.38)' },
@@ -623,6 +826,16 @@ const COURSE_PALETTES: readonly CoursePalette[] = [
   { accent: '#f43f5e', bg: 'rgba(244, 63, 94, 0.15)', border: 'rgba(244, 63, 94, 0.36)' },
   { accent: '#06b6d4', bg: 'rgba(6, 182, 212, 0.15)', border: 'rgba(6, 182, 212, 0.36)' },
   { accent: '#6366f1', bg: 'rgba(99, 102, 241, 0.16)', border: 'rgba(99, 102, 241, 0.38)' },
+];
+
+const COURSE_PALETTES_LIGHT: readonly CoursePalette[] = [
+  { accent: '#2563eb', bg: 'rgba(59, 130, 246, 0.10)', border: 'rgba(37, 99, 235, 0.32)' },
+  { accent: '#059669', bg: 'rgba(16, 185, 129, 0.11)', border: 'rgba(5, 150, 105, 0.32)' },
+  { accent: '#7c3aed', bg: 'rgba(139, 92, 246, 0.11)', border: 'rgba(124, 58, 237, 0.32)' },
+  { accent: '#d97706', bg: 'rgba(245, 158, 11, 0.12)', border: 'rgba(217, 119, 6, 0.34)' },
+  { accent: '#e11d48', bg: 'rgba(244, 63, 94, 0.10)', border: 'rgba(225, 29, 72, 0.30)' },
+  { accent: '#0891b2', bg: 'rgba(6, 182, 212, 0.11)', border: 'rgba(8, 145, 178, 0.32)' },
+  { accent: '#4f46e5', bg: 'rgba(99, 102, 241, 0.11)', border: 'rgba(79, 70, 229, 0.32)' },
 ];
 
 const DAY_ORDER: readonly TimetableDay[] = [
@@ -685,20 +898,21 @@ function hashCourseCode(code: string): number {
 
 function buildCoursePaletteMap(
   slots: readonly TimetableSlot[],
+  palettes: readonly CoursePalette[],
 ): Map<string, CoursePalette> {
   const uniqueCodes = [...new Set(slots.map((s) => s.courseCode))].sort();
   const usedIndices = new Set<number>();
   const map = new Map<string, CoursePalette>();
 
   for (const code of uniqueCodes) {
-    let idx = hashCourseCode(code) % COURSE_PALETTES.length;
-    if (usedIndices.size < COURSE_PALETTES.length) {
+    let idx = hashCourseCode(code) % palettes.length;
+    if (usedIndices.size < palettes.length) {
       while (usedIndices.has(idx)) {
-        idx = (idx + 1) % COURSE_PALETTES.length;
+        idx = (idx + 1) % palettes.length;
       }
       usedIndices.add(idx);
     }
-    map.set(code, COURSE_PALETTES[idx]!);
+    map.set(code, palettes[idx]!);
   }
   return map;
 }
@@ -804,16 +1018,22 @@ function matchesFilter(kind: CourseKind, filter: FilterKind): boolean {
   return kind === 'THEORY';
 }
 
-/** Persist parsed timetable slots and registered course summaries locally. */
+/** Persist parsed timetable slots under the viewed semester key without clobbering the live schedule. */
 export async function cacheParsedTimetable(
   data: ParsedTimetableData,
+  activeSemesterId?: string,
+  options?: { forceActive?: boolean; now?: Date },
 ): Promise<void> {
-  await setCachedTimetable({
-    semesterLabel: data.semesterLabel,
-    updatedAt: Date.now(),
-    slots: data.slots,
-    courses: data.courses,
-  });
+  await upsertCachedTimetable(
+    {
+      semesterLabel: data.semesterLabel,
+      ...(activeSemesterId ? { activeSemesterId } : {}),
+      updatedAt: Date.now(),
+      slots: data.slots,
+      courses: data.courses,
+    },
+    options,
+  );
 }
 
 /** Show or hide VTOP's native #ttview schedule table without mutating DOM structure. */
@@ -878,8 +1098,10 @@ export function TimetableGrid({
     list.sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
   }
 
+  const isDark = settings.features.darkMode;
+  const activePalettes = isDark ? COURSE_PALETTES_DARK : COURSE_PALETTES_LIGHT;
   const visibleDays = resolveVisibleDays(allSlotsByDay, todayKey);
-  const coursePalettes = buildCoursePaletteMap(data.slots);
+  const coursePalettes = buildCoursePaletteMap(data.slots, activePalettes);
 
   const maxSlotEnd = data.slots.reduce(
     (max, slot) => Math.max(max, toMinutes(slot.endTime)),
@@ -912,7 +1134,11 @@ export function TimetableGrid({
   };
 
   return (
-    <section className="vh-tt-root" aria-label="Redesigned Weekly Timetable">
+    <section
+      className="vh-tt-root"
+      data-theme={isDark ? 'dark' : 'light'}
+      aria-label="Redesigned Weekly Timetable"
+    >
       <div className="vh-tt-header">
         <div className="vh-tt-title-wrap">
           <div className="vh-tt-title-row">
@@ -1061,7 +1287,7 @@ export function TimetableGrid({
                       isToday && nowMinutes >= startMins && nowMinutes <= endMins;
                     const isNext = !isLive && isToday && nextSlot === slot;
                     const palette =
-                      coursePalettes.get(slot.courseCode) ?? COURSE_PALETTES[0]!;
+                      coursePalettes.get(slot.courseCode) ?? activePalettes[0]!;
                     const widthExpr =
                       lanes === 1
                         ? 'calc(100% - 8px)'
@@ -1114,11 +1340,6 @@ export function TimetableGrid({
                           <span className="vh-tt-room-pill">
                             {slot.venue ? `${slot.venue} • ${slot.slot}` : slot.slot}
                           </span>
-                          {slot.faculty && (
-                            <span className="vh-tt-block-faculty" title={slot.faculty}>
-                              {slot.faculty}
-                            </span>
-                          )}
                         </div>
                       </button>
                     );
@@ -1146,7 +1367,7 @@ export function TimetableGrid({
             aria-label={`${selectedSlot.courseCode} class details`}
             style={{
               borderTopColor: (
-                coursePalettes.get(selectedSlot.courseCode) ?? COURSE_PALETTES[0]!
+                coursePalettes.get(selectedSlot.courseCode) ?? activePalettes[0]!
               ).accent,
             }}
           >
@@ -1237,7 +1458,12 @@ export function mountTimetableUi(
         return null;
       }
 
-      void cacheParsedTimetable(parsed.data);
+      const semSelect = doc.querySelector('#studentTimeTable #semesterSubId, #semesterSubId');
+      const activeSemId =
+        semSelect instanceof HTMLSelectElement && semSelect.value
+          ? semSelect.value
+          : undefined;
+      await cacheParsedTimetable(parsed.data, activeSemId);
 
       let latestSettings = initialSettings;
       let rootContainer: HTMLElement | null = null;

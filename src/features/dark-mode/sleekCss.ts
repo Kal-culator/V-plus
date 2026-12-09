@@ -57,7 +57,7 @@ ${S} :is(.card, .modal-content, .dropdown-menu, .popover) {
 ${S} .dropdown-item { border-radius: 8px; }
 ${S} .dropdown-item:hover, ${S} .dropdown-item:focus { background: rgba(255, 255, 255, 0.08) !important; }
 
-${S} ${CONTAINERS} :is(.form-control, .form-select, select, textarea,
+${S} ${CONTAINERS} :is(.form-control:not(img), .form-select, select, textarea,
   input[type="text"], input[type="number"], input[type="password"], input[type="email"],
   input[type="date"], input[type="time"], input[type="search"]) {
   background-color: rgba(255, 255, 255, 0.045) !important;
@@ -66,7 +66,7 @@ ${S} ${CONTAINERS} :is(.form-control, .form-select, select, textarea,
   color: var(--vh-chalk) !important;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-${S} ${CONTAINERS} :is(.form-control, .form-select, select, textarea, input):focus {
+${S} ${CONTAINERS} :is(.form-control:not(img), .form-select, select, textarea, input):focus {
   border-color: var(--vh-lagoon) !important;
   box-shadow: 0 0 0 3px rgba(70, 196, 184, 0.22) !important;
   outline: 0;

@@ -5,7 +5,11 @@ export type FeatureKey =
   | 'privacyMode'
   | 'timetable'
   | 'attendanceCalc'
-  | 'cgpaCalc';
+  | 'cgpaCalc'
+  | 'autoStudentLogin'
+  | 'autoSolveCaptcha'
+  | 'autoSubmitLogin'
+  | 'rememberSemester';
 
 export type FeatureFlags = Record<FeatureKey, boolean>;
 
@@ -37,6 +41,7 @@ export interface CachedCourseSummary {
 
 export interface CachedTimetable {
   semesterLabel: string | null;
+  activeSemesterId?: string;
   updatedAt: number;
   slots: TimetableSlot[];
   courses?: CachedCourseSummary[];
@@ -77,6 +82,10 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
     timetable: true,
     attendanceCalc: true,
     cgpaCalc: true,
+    autoStudentLogin: true,
+    autoSolveCaptcha: true,
+    autoSubmitLogin: true,
+    rememberSemester: true,
   },
   attendanceTargetPercent: 75,
   isNinePointer: false,

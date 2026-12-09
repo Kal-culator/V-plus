@@ -93,10 +93,10 @@ const ATTENDANCE_SHADOW_CSS = `
   .vh-att-target-badge {
     display: inline-flex;
     align-items: center;
-    padding: 5px 11px;
-    border-radius: 9px;
-    border: 1px solid rgba(56, 189, 248, 0.32);
-    background: rgba(56, 189, 248, 0.14);
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 0;
+    background: rgba(56, 189, 248, 0.12);
     color: #7dd3fc;
     font-size: 12px;
     font-weight: 700;
@@ -142,33 +142,78 @@ const ATTENDANCE_SHADOW_CSS = `
   }
 
   .vh-att-list {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+    gap: 16px;
     width: 100%;
     max-width: 100%;
+    box-sizing: border-box;
   }
 
   .vh-nine-ptr-badge {
     font-size: 11px;
     font-weight: 700;
-    padding: 4px 11px;
+    padding: 4px 10px;
     border-radius: 999px;
-    background: rgba(34, 197, 94, 0.16);
+    background: rgba(34, 197, 94, 0.14);
     color: #22c55e;
-    border: 1px solid rgba(34, 197, 94, 0.35);
+    border: 0;
     white-space: nowrap;
+  }
+
+  .vh-att-filters {
+    margin-left: auto;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .vh-att-filter-btn {
+    border: 1px solid transparent;
+    background: rgba(148, 163, 184, 0.08);
+    color: #94a3b8;
+    border-radius: 8px;
+    padding: 5px 11px;
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+  }
+
+  .vh-att-filter-btn:hover {
+    color: #f1f5f9;
+    border-color: rgba(148, 163, 184, 0.35);
+  }
+
+  .vh-att-filter-btn[aria-pressed="true"] {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.45);
+    color: #f8fafc;
+  }
+
+  .vh-att-empty {
+    grid-column: 1 / -1;
+    padding: 20px;
+    border-radius: 12px;
+    border: 1px dashed rgba(148, 163, 184, 0.22);
+    color: #94a3b8;
+    text-align: center;
+    font-size: 12.5px;
   }
 
   .vh-att-row {
     width: 100%;
     max-width: 100%;
+    min-width: 0;
     box-sizing: border-box;
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    align-items: stretch;
     justify-content: space-between;
     gap: 14px;
-    padding: 14px 16px;
+    padding: 18px;
     border-radius: 12px;
     border: 1px solid rgba(148, 163, 184, 0.14);
     background: #090d16;
@@ -185,23 +230,23 @@ const ATTENDANCE_SHADOW_CSS = `
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: 9px;
   }
 
   .vh-att-right {
     flex: 0 0 auto;
+    width: 100%;
     display: flex;
     align-items: center;
-    gap: 14px;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(148, 163, 184, 0.1);
   }
 
-  @media (max-width: 720px) {
-    .vh-att-row {
-      flex-wrap: wrap;
-    }
+  @media (max-width: 480px) {
     .vh-att-right {
-      width: 100%;
-      justify-content: space-between;
+      flex-wrap: wrap;
     }
   }
 
@@ -318,22 +363,22 @@ const ATTENDANCE_SHADOW_CSS = `
   .vh-att-badge {
     font-size: 11px;
     font-weight: 700;
-    padding: 4px 10px;
-    border-radius: 999px;
+    padding: 3px 9px;
+    border-radius: 6px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
 
   .vh-att-badge.status-safe {
-    background: rgba(34, 197, 94, 0.16);
+    background: rgba(34, 197, 94, 0.14);
     color: #22c55e;
-    border: 1px solid rgba(34, 197, 94, 0.35);
+    border: 0;
   }
 
   .vh-att-badge.status-shortage {
-    background: rgba(239, 68, 68, 0.16);
+    background: rgba(239, 68, 68, 0.14);
     color: #ef4444;
-    border: 1px solid rgba(239, 68, 68, 0.35);
+    border: 0;
   }
 
   .vh-att-actions {
@@ -363,7 +408,89 @@ const ATTENDANCE_SHADOW_CSS = `
     margin-left: 6px;
     font-weight: 600;
   }
+
+  .vh-att-root[data-theme="light"] {
+    background: #ffffff;
+    color: #0f172a;
+    border-color: #e2e8f0;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  }
+
+  .vh-att-root[data-theme="light"] .vh-att-title,
+  .vh-att-root[data-theme="light"] .vh-att-course-name,
+  .vh-att-root[data-theme="light"] .vh-ring-value {
+    color: #0f172a;
+  }
+
+  .vh-att-root[data-theme="light"] .vh-att-sub,
+  .vh-att-root[data-theme="light"] .vh-att-course-meta,
+  .vh-att-root[data-theme="light"] .vh-att-field,
+  .vh-att-root[data-theme="light"] .vh-att-empty {
+    color: #475569;
+  }
+
+  .vh-att-root[data-theme="light"] .vh-att-toolbar,
+  .vh-att-root[data-theme="light"] .vh-att-row {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+  }
+
+  .vh-att-root[data-theme="light"] .vh-att-row:hover {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+  }
+
+  .vh-att-root[data-theme="light"] .vh-att-btn,
+  .vh-att-root[data-theme="light"] .vh-att-filter-btn {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    color: #334155;
+  }
+
+  .vh-att-root[data-theme="light"] .vh-att-filter-btn[aria-pressed="true"] {
+    background: rgba(14, 165, 233, 0.12);
+    border-color: #0284c7;
+    color: #0369a1;
+  }
+
+  .vh-att-root[data-theme="light"] .vh-att-nums {
+    color: #1e293b;
+  }
+
+  .vh-att-root[data-theme="light"] .vh-att-target-badge {
+    background: rgba(14, 165, 233, 0.12);
+    border-color: rgba(2, 132, 199, 0.3);
+    color: #0369a1;
+  }
+
+  .vh-att-root[data-theme="light"] .vh-att-right {
+    border-top-color: #e2e8f0;
+  }
 `;
+
+const COURSE_TYPE_ORDER: Record<ParsedAttendanceCourse['courseType'], number> = {
+  THEORY: 0,
+  PROJECT: 1,
+  OTHER: 2,
+  LAB: 3,
+};
+
+function sortCoursesPaired(
+  courses: readonly ParsedAttendanceCourse[],
+): ParsedAttendanceCourse[] {
+  return [...courses].sort((a, b) => {
+    const codeCmp = a.courseCode.localeCompare(b.courseCode, undefined, {
+      numeric: true,
+    });
+    if (codeCmp !== 0) {
+      return codeCmp;
+    }
+    return (
+      (COURSE_TYPE_ORDER[a.courseType] ?? 9) -
+      (COURSE_TYPE_ORDER[b.courseType] ?? 9)
+    );
+  });
+}
 
 interface CourseSimulation {
   attend: number;
@@ -424,6 +551,33 @@ export function AttendanceCalcPanel({
   settings,
 }: AttendanceCalcPanelProps) {
   const [sims, setSims] = useState<Record<string, CourseSimulation>>({});
+  const [filter, setFilter] = useState<'all' | 'shortage'>('all');
+
+  const isDark = settings.features.darkMode;
+  const pairedCourses = sortCoursesPaired(data.courses);
+  const evaluatedCourses = pairedCourses.map((course) => {
+    const sim = sims[course.id] ?? { attend: 0, skip: 0 };
+    const weight = course.defaultSessionWeight === 2 ? 2 : 1;
+    const result = calculateAttendance({
+      attended: course.attended,
+      total: course.total,
+      targetPercent: LOCKED_TARGET_PERCENT,
+      sessionWeight: weight,
+      isNinePointer: settings.isNinePointer,
+      simulatedAttendCount: sim.attend,
+      simulatedSkipCount: sim.skip,
+    });
+    const ringTone = getBinaryTone(result, settings.isNinePointer);
+    return { course, sim, weight, result, ringTone };
+  });
+
+  const shortageCount = evaluatedCourses.filter(
+    (entry) => entry.ringTone === 'is-shortage',
+  ).length;
+  const visibleCourses =
+    filter === 'shortage'
+      ? evaluatedCourses.filter((entry) => entry.ringTone === 'is-shortage')
+      : evaluatedCourses;
 
   const hasAnySimulation = Object.values(sims).some(
     (s) => s.attend > 0 || s.skip > 0,
@@ -456,7 +610,11 @@ export function AttendanceCalcPanel({
   };
 
   return (
-    <section className="vh-att-root" aria-label="Attendance Calculator">
+    <section
+      className="vh-att-root"
+      data-theme={isDark ? 'dark' : 'light'}
+      aria-label="Attendance Calculator"
+    >
       <div className="vh-att-header">
         <div>
           <h2 className="vh-att-title">Attendance Calculator</h2>
@@ -497,25 +655,35 @@ export function AttendanceCalcPanel({
             9-Pointer — Exempt from 75%
           </span>
         )}
+
+        <div className="vh-att-filters">
+          <button
+            type="button"
+            className="vh-att-filter-btn"
+            aria-pressed={filter === 'all'}
+            onClick={() => setFilter('all')}
+          >
+            All ({evaluatedCourses.length})
+          </button>
+          <button
+            type="button"
+            className="vh-att-filter-btn"
+            aria-pressed={filter === 'shortage'}
+            onClick={() => setFilter('shortage')}
+          >
+            Below 75% ({shortageCount})
+          </button>
+        </div>
       </div>
 
       <div className="vh-att-list">
-        {data.courses.map((course) => {
-          const sim = sims[course.id] ?? { attend: 0, skip: 0 };
-          const weight = course.defaultSessionWeight === 2 ? 2 : 1;
-          const result = calculateAttendance({
-            attended: course.attended,
-            total: course.total,
-            targetPercent: LOCKED_TARGET_PERCENT,
-            sessionWeight: weight,
-            isNinePointer: settings.isNinePointer,
-            simulatedAttendCount: sim.attend,
-            simulatedSkipCount: sim.skip,
-          });
+        {visibleCourses.length === 0 && (
+          <div className="vh-att-empty">No courses below 75% right now.</div>
+        )}
+        {visibleCourses.map(({ course, sim, weight, result, ringTone }) => {
           const hasCourseSim = sim.attend > 0 || sim.skip > 0;
           const clampedPct = Math.min(100, Math.max(0, result.currentPercent));
           const dashOffset = RING_CIRCUMFERENCE * (1 - clampedPct / 100);
-          const ringTone = getBinaryTone(result, settings.isNinePointer);
           const pillToneClass =
             ringTone === 'is-safe' ? 'status-safe' : 'status-shortage';
 

@@ -91,6 +91,20 @@ html[data-vtop-privacy="true"] [data-vtop-privacy-toolbar="true"] {
   margin: 6px 0 8px;
 }
 
+html[data-vtop-privacy="true"] #vh-marks-card .vh-chips [data-vtop-privacy-toolbar="true"] {
+  display: inline-flex;
+  width: auto;
+  margin: 0;
+}
+
+html[data-vtop-privacy="true"] #vh-marks-card .vh-chips [data-vtop-privacy-toggle-all="true"] {
+  padding: 4px 12px;
+  font-size: 12.5px;
+  border-color: var(--vh-line, rgba(148, 163, 184, 0.24));
+  background: var(--vh-chip, rgba(255, 255, 255, 0.045));
+  color: var(--vh-fg, #e8edf7);
+}
+
 html[data-vtop-privacy="true"] [data-vtop-privacy-toggle-all="true"],
 html[data-vtop-privacy="true"] [data-vtop-privacy-course-toggle="true"] {
   border-radius: 999px;

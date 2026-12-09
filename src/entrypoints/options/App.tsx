@@ -7,7 +7,10 @@ import {
 } from '../../core/storage/client';
 import {
   AttendanceDefaultsFields,
+  ExtensionFooter,
   FeatureToggleList,
+  getExtensionVersion,
+  openVtopPortal,
   useExtensionSettings,
 } from '../../features/shared/useExtensionSettings';
 
@@ -15,6 +18,11 @@ export function OptionsApp() {
   const { settings, toggleFeature, patchSettings } = useExtensionSettings();
   const [hasCachedTimetable, setHasCachedTimetable] = useState(false);
   const [hasCachedGradeSummary, setHasCachedGradeSummary] = useState(false);
+  const version = getExtensionVersion();
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = settings.features.darkMode ? 'dark' : 'light';
+  }, [settings.features.darkMode]);
 
   useEffect(() => {
     void getCachedTimetable().then((cached) => {
@@ -38,11 +46,20 @@ export function OptionsApp() {
   return (
     <main className="vh-shell vh-options-wrap">
       <header className="vh-header">
-        <div>
-          <h1 className="vh-title">VIT-AP VTOP Helper Settings</h1>
+        <div className="vh-header-copy">
+          <h1 className="vh-title">V+ Settings</h1>
           <p className="vh-subtitle">
-            All preferences and timetable cache stay strictly in local browser storage.
+            v{version} • All preferences and timetable cache stay strictly in local browser storage.
           </p>
+        </div>
+        <div className="vh-header-actions">
+          <button
+            type="button"
+            className="vh-btn vh-btn-primary"
+            onClick={openVtopPortal}
+          >
+            Open VTOP
+          </button>
         </div>
       </header>
 
@@ -64,6 +81,7 @@ export function OptionsApp() {
           </label>
           <input
             id="opt-privacy-peek"
+            className="vh-switch"
             type="checkbox"
             checked={settings.privacyPeek}
             onChange={(e) => {
@@ -80,6 +98,7 @@ export function OptionsApp() {
           </label>
           <input
             id="opt-privacy-identity"
+            className="vh-switch"
             type="checkbox"
             checked={settings.privacyMaskIdentity}
             onChange={(e) => {
@@ -96,6 +115,7 @@ export function OptionsApp() {
           </label>
           <input
             id="opt-native-tt"
+            className="vh-switch"
             type="checkbox"
             checked={settings.showNativeTimetable}
             onChange={(e) => {
@@ -142,6 +162,7 @@ export function OptionsApp() {
           </button>
         </div>
       </section>
+      <ExtensionFooter />
     </main>
   );
 }

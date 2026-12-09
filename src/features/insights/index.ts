@@ -1,2 +1,1 @@
-import './attendance';
 import './marks';

@@ -1,3 +1,19 @@
+html,
 body {
   width: 356px;
+  height: auto;
+  min-height: 0;
+  max-height: 580px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  width: 100%;
 }

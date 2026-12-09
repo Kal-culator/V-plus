@@ -4,6 +4,32 @@ import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { getSettings } from '../../src/core/storage/client';
 import { PopupApp } from '../../src/entrypoints/popup/App';
 import { OptionsApp } from '../../src/entrypoints/options/App';
+import pkgMeta from '../../package.json';
+
+function readProjectText(relPath: string): string {
+  const proc = (
+    globalThis as {
+      process?: {
+        cwd?: () => string;
+        getBuiltinModule?: (id: string) => unknown;
+      };
+    }
+  ).process;
+  const fs = proc?.getBuiltinModule?.('node:fs') as
+    | { readFileSync: (path: string, encoding: 'utf8') => string }
+    | undefined;
+  const path = proc?.getBuiltinModule?.('node:path') as
+    | { resolve: (...parts: string[]) => string }
+    | undefined;
+  const cwd = proc?.cwd?.();
+  if (!fs || !path || !cwd) {
+    throw new Error('node builtins unavailable in test environment');
+  }
+  return fs.readFileSync(path.resolve(cwd, relPath), 'utf8');
+}
+
+const uiCss = readProjectText('src/features/shared/ui.css');
+const popupStyleCss = readProjectText('src/entrypoints/popup/style.css');
 
 describe('Popup and Options UI', () => {
   beforeEach(() => {
@@ -15,8 +41,32 @@ describe('Popup and Options UI', () => {
     cleanup();
   });
 
-  it('renders all 7 feature toggles in Popup and persists changes to chrome.storage.local', async () => {
+  it('renders all 11 feature toggles, Open VTOP action, version, GitHub link, anti-clipping layout, and disclaimer in Popup and persists changes', async () => {
     render(<PopupApp />);
+
+    expect(screen.getByRole('heading', { name: 'V+' })).toBeDefined();
+    expect(screen.getByRole('button', { name: /Open VTOP/i })).toBeDefined();
+    expect(screen.getByText(/v1\.0\.0/i)).toBeDefined();
+    expect(
+      screen.getByText(/Unofficial student-built extension • Not affiliated with VIT-AP University/i),
+    ).toBeDefined();
+
+    const popupRepoLink = screen.getByRole('link', {
+      name: /Open Source \(GitHub\)/i,
+    }) as HTMLAnchorElement;
+    expect(popupRepoLink.getAttribute('href')).toBe(
+      (pkgMeta as { homepage?: string }).homepage,
+    );
+
+    const shell = document.querySelector('main.vh-shell');
+    expect(shell?.classList.contains('vh-popup-shell')).toBe(true);
+    expect(uiCss).toContain('.vh-popup-shell');
+    expect(uiCss).toContain('align-items: stretch');
+    expect(uiCss).toContain('justify-content: flex-start');
+    expect(uiCss).toContain('overflow-y: auto');
+    expect(uiCss).toContain('max-height: 580px');
+    expect(uiCss).toContain('padding: 6px 12px');
+    expect(popupStyleCss).toContain('max-height: 580px');
 
     const privacyToggle = await screen.findByLabelText(/Privacy Mode/i);
     expect((privacyToggle as HTMLInputElement).checked).toBe(false);
@@ -31,15 +81,42 @@ describe('Popup and Options UI', () => {
     expect((quickBarToggle as HTMLInputElement).checked).toBe(true);
     fireEvent.click(quickBarToggle);
 
+    const autoLoginToggle = screen.getByLabelText(/Auto-Open Student Login/i);
+    expect((autoLoginToggle as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(autoLoginToggle);
+
+    const autoCaptchaToggle = screen.getByLabelText(/Auto-Solve Image CAPTCHA/i);
+    expect((autoCaptchaToggle as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(autoCaptchaToggle);
+
+    const autoSubmitToggle = screen.getByLabelText(/Auto-Submit Login/i);
+    expect((autoSubmitToggle as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(autoSubmitToggle);
+
+    const rememberSemToggle = screen.getByLabelText(/Remember Semester/i);
+    expect((rememberSemToggle as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(rememberSemToggle);
+
     await waitFor(async () => {
       const settings = await getSettings();
       expect(settings.features.quickBar).toBe(false);
+      expect(settings.features.autoStudentLogin).toBe(false);
+      expect(settings.features.autoSolveCaptcha).toBe(false);
+      expect(settings.features.autoSubmitLogin).toBe(false);
+      expect(settings.features.rememberSemester).toBe(false);
     });
   });
 
   it('updates attendance target, 9-pointer mode, and privacy options from OptionsApp', async () => {
     render(<OptionsApp />);
 
+    expect(screen.getByRole('heading', { name: 'V+ Settings' })).toBeDefined();
+    const optRepoLink = screen.getByRole('link', {
+      name: /Open Source \(GitHub\)/i,
+    }) as HTMLAnchorElement;
+    expect(optRepoLink.getAttribute('href')).toBe(
+      (pkgMeta as { homepage?: string }).homepage,
+    );
     const targetInput = await screen.findByLabelText(/Target Attendance %/i);
     fireEvent.input(targetInput, { target: { value: '80' } });
 

@@ -155,6 +155,18 @@ function shouldSkipElement(el: Element): boolean {
   ) {
     return true;
   }
+  if (
+    el.closest('#captchaBlock, .g-recaptcha') !== null
+  ) {
+    return true;
+  }
+  if (
+    el.closest('[data-vh-weekend-table="true"], [data-vh-weekend-shell="true"]') !== null &&
+    !el.hasAttribute('data-vh-weekend-table') &&
+    !el.hasAttribute('data-vh-weekend-shell')
+  ) {
+    return true;
+  }
   if (tag === 'TD' && el.matches('#timeTableStyle td[bgcolor="#CCFF33" i]')) {
     return true;
   }
@@ -209,7 +221,7 @@ function bindSidebarHover(doc: Document): void {
   root.setAttribute(HOVER_BOUND_ATTR, 'true');
 
   const win = doc.defaultView;
-  if (!win || !win.matchMedia('(hover: hover)').matches) {
+  if (!win || typeof win.matchMedia !== 'function' || !win.matchMedia('(hover: hover)').matches) {
     return;
   }
 
@@ -429,6 +441,125 @@ export function sanitizeDarkModeDom(doc: Document): void {
   }
 }
 
+const OUTING_SURFACE_ATTR = 'data-vh-outing-surface';
+const WEEKEND_TABLE_ATTR = 'data-vh-weekend-table';
+const WEEKEND_SHELL_ATTR = 'data-vh-weekend-shell';
+
+function findWeekendOutingTable(
+  root: HTMLElement,
+  containerText: string,
+): HTMLElement | null {
+  const isWeekendPage = /weekend\s+outing/i.test(containerText);
+  for (const table of root.querySelectorAll('table')) {
+    if (
+      !(table instanceof HTMLElement) ||
+      table.classList.contains('tt-table') ||
+      table.classList.contains('customTable') ||
+      table.classList.contains('customTable-level1') ||
+      table.closest('.dataTables_wrapper') !== null
+    ) {
+      continue;
+    }
+    const hasFields =
+      table.querySelector(
+        'select, textarea, input:not([type="hidden"]):not([type="submit"]):not([type="button"])',
+      ) !== null;
+    if (!hasFields) {
+      continue;
+    }
+    if (/place of visit|choose time/i.test(table.textContent ?? '') || isWeekendPage) {
+      return table;
+    }
+  }
+  return null;
+}
+
+/**
+ * Tag Weekend Outing form <table> (and neutralize empty/enclosing <form> shells)
+ * plus Hostel Leave Outings wrappers so both Light and Dark themes render crisp cards.
+ */
+function syncOutingDomAttributes(doc: Document): void {
+  const activeTables = new Set<HTMLElement>();
+  const activeShells = new Set<HTMLElement>();
+  const activeSurfaces = new Set<HTMLElement>();
+
+  const roots = doc.querySelectorAll(SANITIZE_SCOPE_SELECTOR);
+  for (const root of roots) {
+    if (!(root instanceof HTMLElement)) {
+      continue;
+    }
+    const rootText = root.textContent ?? '';
+
+    const leaveWraps = root.classList.contains('ls-wrap')
+      ? [root]
+      : [...root.querySelectorAll('.ls-wrap')];
+    for (const wrap of leaveWraps) {
+      if (wrap instanceof HTMLElement) {
+        activeSurfaces.add(root);
+        const pageWrap = wrap.closest('#b5-pagewrapper, #page-wrapper, #main-section');
+        if (pageWrap instanceof HTMLElement) {
+          activeSurfaces.add(pageWrap);
+        }
+      }
+    }
+
+    const weekendTable = findWeekendOutingTable(root, rootText);
+    if (weekendTable) {
+      activeTables.add(weekendTable);
+      activeSurfaces.add(root);
+      const pageWrap = weekendTable.closest('#b5-pagewrapper, #page-wrapper, #main-section');
+      if (pageWrap instanceof HTMLElement) {
+        activeSurfaces.add(pageWrap);
+      }
+      const core = doc.querySelector('#core-container');
+      if (core instanceof HTMLElement) {
+        activeSurfaces.add(core);
+      }
+      for (const form of root.querySelectorAll('form')) {
+        if (
+          form instanceof HTMLFormElement &&
+          form.id !== 'logoutForm1' &&
+          !form.closest('nav#vtopHeader')
+        ) {
+          activeShells.add(form);
+        }
+      }
+    }
+  }
+
+  for (const el of doc.querySelectorAll(`[${WEEKEND_TABLE_ATTR}]`)) {
+    if (!(el instanceof HTMLElement) || !activeTables.has(el)) {
+      el.removeAttribute(WEEKEND_TABLE_ATTR);
+    }
+  }
+  for (const el of doc.querySelectorAll(`[${WEEKEND_SHELL_ATTR}]`)) {
+    if (!(el instanceof HTMLElement) || !activeShells.has(el)) {
+      el.removeAttribute(WEEKEND_SHELL_ATTR);
+    }
+  }
+  for (const el of doc.querySelectorAll(`[${OUTING_SURFACE_ATTR}]`)) {
+    if (!(el instanceof HTMLElement) || !activeSurfaces.has(el)) {
+      el.removeAttribute(OUTING_SURFACE_ATTR);
+    }
+  }
+
+  for (const table of activeTables) {
+    if (table.getAttribute(WEEKEND_TABLE_ATTR) !== 'true') {
+      table.setAttribute(WEEKEND_TABLE_ATTR, 'true');
+    }
+  }
+  for (const shell of activeShells) {
+    if (shell.getAttribute(WEEKEND_SHELL_ATTR) !== 'true') {
+      shell.setAttribute(WEEKEND_SHELL_ATTR, 'true');
+    }
+  }
+  for (const surface of activeSurfaces) {
+    if (surface.getAttribute(OUTING_SURFACE_ATTR) !== 'true') {
+      surface.setAttribute(OUTING_SURFACE_ATTR, 'true');
+    }
+  }
+}
+
 export function clearDarkModeDomAttributes(doc: Document): void {
   for (const el of doc.querySelectorAll(
     `[${DARK_SURFACE_ATTR}], [${DARK_TEXT_ATTR}]`,
@@ -446,6 +577,7 @@ export function clearDarkModeDomAttributes(doc: Document): void {
 export function applyDarkMode(doc: Document, enabled: boolean): void {
   bindSidebarHover(doc);
   ensureStyleElement(doc, DARK_STYLE_VALUE, DARK_THEME_CSS + SLEEK_CSS + OUTING_CSS + CHROME_CSS);
+  syncOutingDomAttributes(doc);
   if (enabled) {
     doc.documentElement.dataset.vtopDark = 'true';
     sanitizeDarkModeDom(doc);

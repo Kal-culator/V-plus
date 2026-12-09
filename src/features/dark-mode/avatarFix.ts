@@ -15,12 +15,17 @@ function tagAvatar(): void {
 }
 
 let timer: number | undefined;
+let started = false;
 function schedule(): void {
   window.clearTimeout(timer);
   timer = window.setTimeout(tagAvatar, 80);
 }
 
 function start(): void {
+  if (started || !document.body) {
+    return;
+  }
+  started = true;
   schedule();
   window.addEventListener('load', schedule);
   new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });

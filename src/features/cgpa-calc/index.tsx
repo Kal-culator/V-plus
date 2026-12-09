@@ -125,14 +125,13 @@ const CGPA_SHADOW_CSS = `
     font-size: 11px;
     font-weight: 600;
     padding: 4px 10px;
-    border-radius: 999px;
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    background: rgba(56, 189, 248, 0.14);
+    border-radius: 8px;
+    border: 0;
+    background: rgba(56, 189, 248, 0.12);
     color: var(--vh-accent, #38bdf8);
   }
 
   .vh-source-pill.is-manual {
-    border-color: var(--vh-border, #334155);
     background: var(--vh-surface-alt, #273549);
     color: var(--vh-text-muted, #94a3b8);
   }
@@ -391,6 +390,72 @@ const CGPA_SHADOW_CSS = `
   .vh-eye-btn:hover {
     border-color: var(--vh-accent, #38bdf8);
     color: var(--vh-accent, #38bdf8);
+  }
+
+  .vh-cgpa-root[data-theme="light"] {
+    background: #ffffff;
+    color: #0f172a;
+    border-color: #e2e8f0;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  }
+
+  .vh-cgpa-root[data-theme="light"] .vh-cgpa-sub,
+  .vh-cgpa-root[data-theme="light"] .vh-kpi-label,
+  .vh-cgpa-root[data-theme="light"] .vh-cgpa-field label,
+  .vh-cgpa-root[data-theme="light"] .vh-cgpa-note {
+    color: #475569;
+  }
+
+  .vh-cgpa-root[data-theme="light"] .vh-cgpa-baseline,
+  .vh-cgpa-root[data-theme="light"] .vh-cgpa-card {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+  }
+
+  .vh-cgpa-root[data-theme="light"] .vh-kpi-val,
+  .vh-cgpa-root[data-theme="light"] .vh-slider-grade,
+  .vh-cgpa-root[data-theme="light"] .vh-cgpa-field.is-primary label {
+    color: #0284c7;
+  }
+
+  .vh-cgpa-root[data-theme="light"] .vh-source-pill {
+    background: rgba(2, 132, 199, 0.1);
+    color: #0369a1;
+  }
+
+  .vh-cgpa-root[data-theme="light"] .vh-source-pill.is-manual {
+    background: #f1f5f9;
+    color: #475569;
+  }
+
+  .vh-cgpa-root[data-theme="light"] .vh-cgpa-input,
+  .vh-cgpa-root[data-theme="light"] .vh-slider-row,
+  .vh-cgpa-root[data-theme="light"] .vh-cgpa-summary-bar,
+  .vh-cgpa-root[data-theme="light"] .vh-cgpa-btn,
+  .vh-cgpa-root[data-theme="light"] .vh-eye-btn {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    color: #0f172a;
+  }
+
+  .vh-cgpa-root[data-theme="light"] .vh-cgpa-result {
+    background: #ffffff;
+    border-color: #e2e8f0;
+    color: #0f172a;
+  }
+
+  .vh-cgpa-root[data-theme="light"] .vh-cgpa-result.is-reachable,
+  .vh-cgpa-root[data-theme="light"] .vh-cgpa-result.is-already-met,
+  .vh-cgpa-root[data-theme="light"] .vh-cgpa-result.is-maintain {
+    background: rgba(22, 163, 74, 0.08);
+    border-color: rgba(22, 163, 74, 0.35);
+    color: #15803d;
+  }
+
+  .vh-cgpa-root[data-theme="light"] .vh-cgpa-result.is-unreachable {
+    background: rgba(220, 38, 38, 0.08);
+    border-color: rgba(220, 38, 38, 0.35);
+    color: #b91c1c;
   }
 `;
 
@@ -667,7 +732,11 @@ export function CgpaCalcPanel({
   };
 
   return (
-    <section className="vh-cgpa-root" aria-label="CGPA & Target CGPA Calculator">
+    <section
+      className="vh-cgpa-root"
+      data-theme={settings.features.darkMode ? 'dark' : 'light'}
+      aria-label="CGPA & Target CGPA Calculator"
+    >
       <div className="vh-cgpa-head">
         <div>
           <h2 className="vh-cgpa-title">CGPA &amp; Target CGPA Calculator</h2>

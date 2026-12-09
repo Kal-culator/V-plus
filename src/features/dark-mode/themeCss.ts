@@ -242,8 +242,8 @@ html[data-vtop-dark="true"] .tab-content,
 html[data-vtop-dark="true"] .tab-pane,
 html[data-vtop-dark="true"] .accordion-item,
 html[data-vtop-dark="true"] .accordion-body,
-html[data-vtop-dark="true"] .bg-white,
-html[data-vtop-dark="true"] .bg-light,
+html[data-vtop-dark="true"] .bg-white:not(img),
+html[data-vtop-dark="true"] .bg-light:not(img),
 html[data-vtop-dark="true"] .bg-light-subtle,
 html[data-vtop-dark="true"] .bg-body,
 html[data-vtop-dark="true"] .bg-body-tertiary,
@@ -267,8 +267,8 @@ html[data-vtop-dark="true"] #core-container .card,
 html[data-vtop-dark="true"] #core-container .card-body,
 html[data-vtop-dark="true"] #core-container .card-footer,
 html[data-vtop-dark="true"] #core-container .card[class*="bg-"],
-html[data-vtop-dark="true"] #core-container [class*="bg-white"],
-html[data-vtop-dark="true"] #core-container [class*="bg-light"] {
+html[data-vtop-dark="true"] #core-container [class*="bg-white"]:not(img),
+html[data-vtop-dark="true"] #core-container [class*="bg-light"]:not(img) {
   background-color: var(--vh-surface) !important;
   background-image: none !important;
   border-color: var(--vh-border) !important;
@@ -869,7 +869,7 @@ html[data-vtop-dark="true"] .pagination .page-item.active .page-link {
 html[data-vtop-dark="true"] input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
 html[data-vtop-dark="true"] select,
 html[data-vtop-dark="true"] textarea,
-html[data-vtop-dark="true"] .form-control,
+html[data-vtop-dark="true"] .form-control:not(img),
 html[data-vtop-dark="true"] .form-select {
   background-color: #090d16 !important;
   border: 1px solid rgba(148, 163, 184, 0.2) !important;
@@ -881,7 +881,7 @@ html[data-vtop-dark="true"] .form-select {
 html[data-vtop-dark="true"] input:focus,
 html[data-vtop-dark="true"] select:focus,
 html[data-vtop-dark="true"] textarea:focus,
-html[data-vtop-dark="true"] .form-control:focus,
+html[data-vtop-dark="true"] .form-control:not(img):focus,
 html[data-vtop-dark="true"] .form-select:focus {
   outline: none !important;
   border-color: #38bdf8 !important;
@@ -896,6 +896,174 @@ html[data-vtop-dark="true"] select option {
 html[data-vtop-dark="true"] input::placeholder,
 html[data-vtop-dark="true"] textarea::placeholder {
   color: var(--vh-text-muted) !important;
+}
+
+/* Dark mode input-group addon (e.g. Login page person icon) & Chrome/Firefox autofill override */
+html[data-vtop-dark="true"] .input-group-text,
+html[data-vtop-dark="true"] .input-group-addon {
+  background-color: #162032 !important;
+  background-image: none !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  color: #cbd5e1 !important;
+}
+
+html[data-vtop-dark="true"] .input-group-text :is(i, svg, span),
+html[data-vtop-dark="true"] .input-group-addon :is(i, svg, span) {
+  color: #cbd5e1 !important;
+}
+
+/* Separate :-webkit-autofill and :autofill rule blocks so neither engine discards the rule list */
+html[data-vtop-dark="true"] input:-webkit-autofill,
+html[data-vtop-dark="true"] input:-webkit-autofill:hover,
+html[data-vtop-dark="true"] input:-webkit-autofill:focus,
+html[data-vtop-dark="true"] input:-webkit-autofill:active,
+html[data-vtop-dark="true"] select:-webkit-autofill,
+html[data-vtop-dark="true"] select:-webkit-autofill:hover,
+html[data-vtop-dark="true"] select:-webkit-autofill:focus,
+html[data-vtop-dark="true"] textarea:-webkit-autofill,
+html[data-vtop-dark="true"] textarea:-webkit-autofill:hover,
+html[data-vtop-dark="true"] textarea:-webkit-autofill:focus {
+  box-shadow: 0 0 0 1000px #0f172a inset !important;
+  background-color: #0f172a !important;
+  background-image: none !important;
+  -webkit-text-fill-color: #f1f5f9 !important;
+  color: #f1f5f9 !important;
+  caret-color: #f1f5f9 !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+  filter: none !important;
+  transition: background-color 99999s ease-in-out 0s;
+}
+
+html[data-vtop-dark="true"] input:autofill,
+html[data-vtop-dark="true"] input:autofill:hover,
+html[data-vtop-dark="true"] input:autofill:focus,
+html[data-vtop-dark="true"] input:autofill:active,
+html[data-vtop-dark="true"] select:autofill,
+html[data-vtop-dark="true"] select:autofill:hover,
+html[data-vtop-dark="true"] select:autofill:focus,
+html[data-vtop-dark="true"] textarea:autofill,
+html[data-vtop-dark="true"] textarea:autofill:hover,
+html[data-vtop-dark="true"] textarea:autofill:focus {
+  box-shadow: 0 0 0 1000px #0f172a inset !important;
+  background-color: #0f172a !important;
+  background-image: none !important;
+  -webkit-text-fill-color: #f1f5f9 !important;
+  color: #f1f5f9 !important;
+  caret-color: #f1f5f9 !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+  filter: none !important;
+  transition: background-color 99999s ease-in-out 0s;
+}
+
+/* Protect VTOP's native image CAPTCHA from dark-mode background/filter/size overrides */
+#captchaBlock img,
+img[alt*="captcha" i],
+img[src^="data:image"],
+html[data-vtop-dark="true"] #captchaBlock img,
+html[data-vtop-dark="true"] img[alt*="captcha" i],
+html[data-vtop-dark="true"] img[src^="data:image"] {
+  display: inline-block !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: 100% !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  filter: none !important;
+}
+
+/* Scope overflow/card containment strictly to Google reCAPTCHA so native #captchaBlock image CAPTCHA is untouched */
+.card:has(.g-recaptcha),
+.card:has(.grecaptcha-badge),
+.card:has(iframe[src*="recaptcha" i]),
+.card:has(iframe[title*="recaptcha" i]),
+.login-box:has(.g-recaptcha),
+.login-box:has(iframe[src*="recaptcha" i]),
+form[action*="/vtop/login" i] .card:has(.g-recaptcha),
+form[action*="/vtop/login" i] .card:has(iframe[src*="recaptcha" i]) {
+  width: min(100%, 400px);
+  max-width: 100% !important;
+  margin-left: auto;
+  margin-right: auto;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+.card:has(.g-recaptcha) > .card-body,
+.card:has(iframe[src*="recaptcha" i]) > .card-body,
+.card-body:has(.g-recaptcha),
+.card-body:has(iframe[src*="recaptcha" i]),
+form[action*="/vtop/login" i]:has(.g-recaptcha),
+form[action*="/vtop/login" i]:has(iframe[src*="recaptcha" i]) {
+  max-width: 100% !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+.g-recaptcha {
+  container-type: inline-size;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  margin: 12px auto 16px !important;
+  padding: 0 !important;
+  clear: both !important;
+  box-sizing: border-box !important;
+}
+
+.g-recaptcha > div {
+  width: min(304px, 100%) !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  height: auto !important;
+  margin: 0 auto !important;
+  box-sizing: border-box !important;
+}
+
+.g-recaptcha iframe,
+iframe[src*="recaptcha" i],
+iframe[title*="recaptcha" i] {
+  display: block !important;
+  max-width: 100% !important;
+  border-radius: 6px;
+}
+
+@container (max-width: 310px) {
+  .g-recaptcha > div {
+    width: 304px !important;
+    max-width: none !important;
+    transform: scale(0.82);
+    transform-origin: top center;
+    margin-bottom: -14px !important;
+  }
+}
+
+@media (max-width: 420px) {
+  .g-recaptcha > div {
+    width: 304px !important;
+    max-width: none !important;
+    transform: scale(0.82);
+    transform-origin: top center;
+    margin-bottom: -14px !important;
+  }
+}
+
+[data-vh-hidden-recaptcha="true"],
+.g-recaptcha[data-vh-hidden-recaptcha="true"],
+.grecaptcha-badge[data-vh-hidden-recaptcha="true"],
+iframe[src*="recaptcha" i][data-vh-hidden-recaptcha="true"],
+iframe[title*="recaptcha" i][data-vh-hidden-recaptcha="true"],
+html[data-vtop-dark="true"] [data-vh-hidden-recaptcha="true"] {
+  display: none !important;
+  visibility: hidden !important;
 }
 
 html[data-vtop-dark="true"] .btn-light,
@@ -985,5 +1153,105 @@ html[data-vtop-dark="true"] body table:has([data-vtop-dark-surface="cell"]) {
 
 html[data-vtop-dark="true"] body [data-vtop-dark-text="light"] {
   color: #f1f5f9 !important;
+}
+
+/* Registered Courses table (table.tt-table on Timetable): works cleanly in BOTH Light & Dark Modes */
+#core-container .table-responsive:has(table.tt-table),
+#core-container #getStudentDetails .table-responsive {
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 12px !important;
+}
+
+#core-container table.tt-table {
+  width: max-content !important;
+  min-width: 100% !important;
+  table-layout: auto !important;
+  border-collapse: collapse !important;
+}
+
+#core-container table.tt-table :is(th, td) {
+  padding: 12px 14px !important;
+  line-height: 1.45 !important;
+  vertical-align: middle !important;
+  text-align: left !important;
+}
+
+#core-container table.tt-table :is(th, td):is(:nth-child(1), :nth-child(2), :nth-child(5)) {
+  text-align: center !important;
+}
+
+#core-container table.tt-table :is(th, td):is(:nth-child(2), :nth-child(5), :nth-child(8), :nth-child(9), :nth-child(11), :nth-child(12)) {
+  white-space: nowrap !important;
+}
+
+#core-container table.tt-table :is(th, td):nth-child(4) {
+  min-width: 240px !important;
+}
+
+#core-container table.tt-table :is(th, td):nth-child(10) {
+  min-width: 190px !important;
+}
+
+#core-container table.tt-table :is(th, td):last-child {
+  text-align: left !important;
+  white-space: nowrap !important;
+}
+
+#core-container table.tt-table td:is(:nth-child(4), :nth-child(9), :nth-child(10)) > div:first-child {
+  color: #0f172a !important;
+  font-weight: 600 !important;
+}
+
+#core-container table.tt-table td:is(:nth-child(4), :nth-child(9), :nth-child(10)) > div:nth-child(n + 2) {
+  color: #475569 !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  margin-top: 2px;
+}
+
+html[data-vtop-dark="true"] #core-container table.tt-table td:is(:nth-child(4), :nth-child(9), :nth-child(10)) > div:first-child {
+  color: #f8fafc !important;
+}
+
+html[data-vtop-dark="true"] #core-container table.tt-table td:is(:nth-child(4), :nth-child(9), :nth-child(10)) > div:nth-child(n + 2) {
+  color: #94a3b8 !important;
+}
+
+/* Status cells (Subject to Offering / Registered...): sleek dot + clean colored text across Light & Dark */
+#core-container table.tt-table td:last-child > :is(span, font) {
+  display: inline !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  color: #16a34a !important;
+}
+
+#core-container table.tt-table td:last-child > :is(span, font)::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 7px;
+  border-radius: 999px;
+  background: currentColor;
+  vertical-align: middle;
+}
+
+#core-container table.tt-table td:last-child > :is(span[style*="red" i], font[color*="red" i]) {
+  color: #dc2626 !important;
+}
+
+html[data-vtop-dark="true"] #core-container table.tt-table td:last-child > :is(span, font) {
+  color: #34d399 !important;
+}
+
+html[data-vtop-dark="true"] #core-container table.tt-table td:last-child > :is(span[style*="red" i], font[color*="red" i]) {
+  color: #fb7185 !important;
 }
 `;

@@ -23,7 +23,12 @@ export interface VtopRouterHandle {
 }
 
 function isExtensionMutatedAttr(attr: string): boolean {
-  return attr.startsWith('data-vtop-privacy-') || attr.startsWith('data-vtop-dark-');
+  return (
+    attr.startsWith('data-vtop-privacy-') ||
+    attr.startsWith('data-vtop-dark-') ||
+    attr.startsWith('data-vh-') ||
+    attr === 'data-vtop-helper-clearance'
+  );
 }
 
 function hasExtensionAttr(node: Node): boolean {

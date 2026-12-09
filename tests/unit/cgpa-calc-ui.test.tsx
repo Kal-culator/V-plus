@@ -221,4 +221,29 @@ describe('CGPA & Target CGPA Planner Shadow DOM UI', () => {
     ctx.notifyInvalidated();
     document.body.innerHTML = '';
   });
+
+  it('switches CGPA & Target Calculator cleanly between light and dark themes', async () => {
+    const parsedDoc = new DOMParser().parseFromString(gradeHistoryHtml, 'text/html');
+    document.body.innerHTML = parsedDoc.body.innerHTML;
+
+    const ctx = new ContentScriptContext('test-cgpa-theme');
+    const lightSettings = {
+      ...DEFAULT_SETTINGS,
+      features: { ...DEFAULT_SETTINGS.features, darkMode: false },
+    };
+    const handle = await mountCgpaCalcUi(ctx, document, lightSettings);
+    const shadow = document.querySelector('vtop-helper-cgpa-calc')?.shadowRoot;
+    const root = shadow?.querySelector('.vh-cgpa-root') as HTMLElement;
+    const styleCss = shadow?.querySelector('style')?.textContent ?? '';
+
+    expect(root.dataset.theme).toBe('light');
+    expect(styleCss).toContain('.vh-cgpa-root[data-theme="light"]');
+
+    handle?.update(DEFAULT_SETTINGS);
+    expect(root.dataset.theme).toBe('dark');
+
+    handle?.unmount();
+    ctx.notifyInvalidated();
+    document.body.innerHTML = '';
+  });
 });

@@ -1,10 +1,54 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { browser } from 'wxt/browser';
+import packageMeta from '../../../package.json';
 import {
   getSettings,
   setFeatureEnabled,
   updateSettings,
   watchSettings,
 } from '../../core/storage/client';
+
+export const VTOP_PORTAL_URL = 'https://vtop.vitap.ac.in/vtop/';
+export const UNOFFICIAL_DISCLAIMER =
+  'Unofficial student-built extension • Not affiliated with VIT-AP University';
+
+interface PackageRepoMeta {
+  homepage?: string;
+  repository?: string | { url?: string };
+}
+
+function resolveRepositoryUrl(meta: PackageRepoMeta): string {
+  const homepage = meta.homepage?.trim();
+  if (homepage) {
+    return homepage;
+  }
+  const rawRepo =
+    typeof meta.repository === 'string'
+      ? meta.repository
+      : meta.repository?.url;
+  return (rawRepo ?? '')
+    .trim()
+    .replace(/^git\+/i, '')
+    .replace(/\.git$/i, '');
+}
+
+export const REPOSITORY_URL = resolveRepositoryUrl(packageMeta as PackageRepoMeta);
+
+export function getExtensionVersion(): string {
+  try {
+    return browser?.runtime?.getManifest?.()?.version || '1.0.0';
+  } catch {
+    return '1.0.0';
+  }
+}
+
+export function openVtopPortal(): void {
+  if (typeof browser?.tabs?.create === 'function') {
+    void browser.tabs.create({ url: VTOP_PORTAL_URL });
+    return;
+  }
+  window.open(VTOP_PORTAL_URL, '_blank', 'noopener,noreferrer');
+}
 import {
   DEFAULT_SETTINGS,
   type ExtensionSettings,
@@ -54,6 +98,26 @@ export const FEATURE_CATALOG: readonly FeatureCatalogEntry[] = [
     key: 'cgpaCalc',
     label: 'CGPA & Target Planner',
     description: 'Target SGPA calculator and per-course semester grade sliders.',
+  },
+  {
+    key: 'autoStudentLogin',
+    label: 'Auto-Open Student Login',
+    description: 'Skip the role-selection landing page and open Student Login automatically.',
+  },
+  {
+    key: 'autoSolveCaptcha',
+    label: 'Auto-Solve Image CAPTCHA',
+    description: 'Solve inline login CAPTCHAs offline in the browser.',
+  },
+  {
+    key: 'autoSubmitLogin',
+    label: 'Auto-Submit Login',
+    description: 'Submit /vtop/login automatically once saved credentials and CAPTCHA are ready (pauses on OTP).',
+  },
+  {
+    key: 'rememberSemester',
+    label: 'Remember Semester',
+    description: 'Automatically select your active or last-used semester on Attendance & Course Page.',
   },
 ];
 
@@ -141,6 +205,7 @@ export function AttendanceDefaultsFields({
         <label htmlFor={`${idPrefix}-nine-pointer`}>{ninePointerLabel}</label>
         <input
           id={`${idPrefix}-nine-pointer`}
+          className="vh-switch"
           type="checkbox"
           checked={settings.isNinePointer}
           onChange={(e) => {
@@ -154,13 +219,35 @@ export function AttendanceDefaultsFields({
   );
 }
 
+/** Shared Popup and Options footer showing storage guarantee, GitHub link, and disclaimer. */
+export function ExtensionFooter() {
+  return (
+    <footer className="vh-footer vh-footer-stack">
+      <div className="vh-footer-meta">
+        <span>Data stored locally in chrome.storage.local</span>
+        {REPOSITORY_URL && (
+          <a
+            className="vh-footer-link"
+            href={REPOSITORY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open Source (GitHub)
+          </a>
+        )}
+      </div>
+      <span className="vh-disclaimer">{UNOFFICIAL_DISCLAIMER}</span>
+    </footer>
+  );
+}
+
 interface FeatureToggleListProps {
   settings: ExtensionSettings;
   onToggle: (key: FeatureKey, enabled: boolean) => Promise<void>;
   compact?: boolean;
 }
 
-/** Shared list of all 7 feature on/off toggles. */
+/** Shared list of all 11 feature on/off toggles. */
 export function FeatureToggleList({
   settings,
   onToggle,
@@ -181,6 +268,7 @@ export function FeatureToggleList({
             </label>
             <input
               id={id}
+              className="vh-switch"
               type="checkbox"
               checked={checked}
               onChange={(e) => {

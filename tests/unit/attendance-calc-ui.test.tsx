@@ -12,6 +12,7 @@ import {
   mountAttendanceCalcUi,
 } from '../../src/features/attendance-calc';
 import { parseAttendance } from '../../src/parsers/attendance';
+import insightsEntryRaw from '../../src/features/insights/index.ts?raw';
 import attendanceHtml from '../fixtures/attendance.html?raw';
 
 function loadParsedAttendance() {
@@ -211,5 +212,82 @@ describe('Attendance Calculator Shadow DOM UI', () => {
     fresh?.unmount();
     ctx.notifyInvalidated();
     document.body.innerHTML = '';
+  });
+
+  it('uses uncramped 290px responsive grid, groups Theory+Lab by course code, supports Below 75% filter & theme, and avoids duplicate insights card', async () => {
+    expect(insightsEntryRaw).not.toContain('./attendance');
+
+    const baseData = loadParsedAttendance();
+    const matLab = baseData.courses.find((c) => c.courseCode === 'MAT1010' && c.courseType === 'LAB')!;
+    const unorderedData = {
+      ...baseData,
+      courses: [
+        baseData.courses[0]!, // CSE1005 THEORY
+        matLab, // MAT1010 LAB placed before MAT1010 THEORY on purpose
+        {
+          ...baseData.courses[0]!,
+          id: 'MAT1010-TH',
+          courseCode: 'MAT1010',
+          courseTitle: 'Probability and Statistics',
+          courseType: 'THEORY' as const,
+          courseTypeLabel: 'Embedded Theory',
+          slot: 'D2+TD2',
+          attended: 4,
+          total: 8,
+          attendedPercent: 50,
+          defaultSessionWeight: 1 as const,
+        },
+        baseData.courses.find((c) => c.courseCode === 'CSE2007')!, // 2/4 = 50%
+      ],
+    };
+
+    const parsedDoc = new DOMParser().parseFromString(attendanceHtml, 'text/html');
+    document.body.innerHTML = parsedDoc.body.innerHTML;
+    const ctx = new ContentScriptContext('test-attendance-grid-css');
+    const handle = await mountAttendanceCalcUi(ctx, document, DEFAULT_SETTINGS);
+    const styleText =
+      document.querySelector('vtop-helper-attendance-calc')?.shadowRoot?.querySelector('style')
+        ?.textContent ?? '';
+    expect(styleText).toContain('repeat(auto-fill, minmax(min(100%, 290px), 1fr))');
+    expect(styleText).toContain('gap: 16px');
+    expect(styleText).toContain('padding: 18px');
+    expect(styleText).toContain('.vh-att-root[data-theme="light"]');
+    handle?.unmount();
+    ctx.notifyInvalidated();
+    document.body.innerHTML = '';
+
+    const { container, rerender } = render(
+      <AttendanceCalcPanel
+        data={unorderedData}
+        settings={{
+          ...DEFAULT_SETTINGS,
+          features: { ...DEFAULT_SETTINGS.features, darkMode: false },
+        }}
+      />,
+    );
+
+    const root = container.querySelector('.vh-att-root') as HTMLElement;
+    expect(root.dataset.theme).toBe('light');
+
+    // Paired sorting: CSE1005 THEORY, CSE2007 THEORY, MAT1010 THEORY, MAT1010 LAB
+    const orderedTestIds = [...container.querySelectorAll('.vh-att-row')].map((el) =>
+      el.getAttribute('data-testid'),
+    );
+    expect(orderedTestIds).toEqual([
+      'att-row-AP2026275000144',
+      'att-row-AP2026275000387',
+      'att-row-MAT1010-TH',
+      'att-row-AP2026275001461',
+    ]);
+
+    // Filter to Below 75% (MAT1010-TH 50% and CSE2007 50%)
+    const belowBtn = screen.getByRole('button', { name: /Below 75%/i });
+    fireEvent.click(belowBtn);
+    expect(container.querySelectorAll('.vh-att-row')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: /^All/i }));
+    expect(container.querySelectorAll('.vh-att-row')).toHaveLength(4);
+
+    rerender(<AttendanceCalcPanel data={unorderedData} settings={DEFAULT_SETTINGS} />);
+    expect(root.dataset.theme).toBe('dark');
   });
 });

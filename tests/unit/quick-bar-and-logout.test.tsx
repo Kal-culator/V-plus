@@ -5,14 +5,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { vitapAdapter } from '../../src/adapters/vitap';
 import { getSettings } from '../../src/core/storage/client';
-import { DEFAULT_SETTINGS } from '../../src/core/storage/schema';
+import {
+  DEFAULT_SETTINGS,
+  type ExtensionSettings,
+} from '../../src/core/storage/schema';
+import {
+  OPEN_COMMAND_PALETTE_EVENT,
+} from '../../src/features/command-palette';
 import { StandaloneLogout } from '../../src/features/logout';
+import { syncNextClassPill } from '../../src/features/next-class';
 import {
   QuickBar,
   mountQuickBar,
   resolveQuickBarMountTarget,
 } from '../../src/features/quick-bar';
+import { cacheParsedTimetable } from '../../src/features/timetable';
+import { parseTimetable } from '../../src/parsers/timetable';
 import shellHtml from '../fixtures/shell-logged-in.html?raw';
+import timetableHtml from '../fixtures/timetable.html?raw';
 
 function loadShellDoc(): Document {
   return new DOMParser().parseFromString(shellHtml, 'text/html');
@@ -208,9 +218,13 @@ describe('QuickBar and Logout Shadow DOM UI components', () => {
     expect(profileNav?.nextElementSibling).toBe(logoutHost);
     expect(barControl?.lastElementChild).toBe(logoutHost);
 
-    // Left quick-bar only holds navigation links (Timetable, Marks, Grades, Attendance, Outing)
+    // Left quick-bar holds Quick Search button first, followed by navigation links (Timetable..Outing)
     const leftButtons = [...(host?.shadowRoot?.querySelectorAll('button') ?? [])];
+    expect(leftButtons[0]?.getAttribute('aria-label')).toBe('Quick Search (Ctrl+K)');
+    expect(leftButtons[0]?.querySelector('svg')).not.toBeNull();
+    expect(leftButtons[0]?.querySelector('.vh-search-label')?.textContent).toBe('Search');
     expect(leftButtons.map((b) => b.textContent?.trim())).toEqual([
+      'Search',
       'Timetable',
       'Marks',
       'Grades',
@@ -263,7 +277,8 @@ describe('QuickBar and Logout Shadow DOM UI components', () => {
     expect(shadowCss).not.toContain('position: fixed');
 
     const actionsShadowCss = actionsHost?.shadowRoot?.querySelector('style')?.textContent ?? '';
-    expect(actionsShadowCss).toContain('margin-left: auto !important');
+    expect(actionsShadowCss).toContain('margin-left: auto');
+    expect(actionsShadowCss).not.toContain('margin-left: auto !important');
     expect(actionsShadowCss).toContain('border-radius: 999px');
 
     const logoutShadowCss = logoutHost?.shadowRoot?.querySelector('style')?.textContent ?? '';
@@ -398,6 +413,169 @@ describe('QuickBar and Logout Shadow DOM UI components', () => {
       h?.unmount();
     }
     freshHandle?.unmount();
+    ctx.notifyInvalidated();
+    document.body.innerHTML = '';
+  });
+
+  it('adapts Outing dropdown and NEXT/NOW pill for Light Mode and mounts NOW pill cleanly inside navbar flow without clipping right controls', async () => {
+    const parsedShell = loadShellDoc();
+    document.body.innerHTML = parsedShell.body.innerHTML;
+    delete document.documentElement.dataset.vtopDark;
+
+    const ttDoc = new DOMParser().parseFromString(timetableHtml, 'text/html');
+    const parsedTt = parseTimetable(ttDoc);
+    expect(parsedTt.ok).toBe(true);
+    if (!parsedTt.ok) return;
+    await cacheParsedTimetable(parsedTt.data);
+
+    const lightSettings: ExtensionSettings = {
+      ...DEFAULT_SETTINGS,
+      features: { ...DEFAULT_SETTINGS.features, darkMode: false },
+    };
+
+    const ctx = new ContentScriptContext('test-quickbar-light-now');
+    const handle = await mountQuickBar(
+      ctx,
+      document,
+      vitapAdapter,
+      lightSettings,
+      'timetable',
+    );
+
+    const qbarHost = document.querySelector('vtop-helper-quick-bar');
+    const actionsHost = document.querySelector('vtop-helper-nav-actions');
+    const logoutHost = document.querySelector('vtop-helper-nav-logout');
+    const qbar = qbarHost?.shadowRoot?.querySelector('.vh-qbar') as HTMLElement;
+    expect(qbar?.dataset.theme).toBe('light');
+
+    const shadowCss = qbarHost?.shadowRoot?.querySelector('style')?.textContent ?? '';
+    expect(shadowCss).toContain('.vh-qbar[data-theme="light"] .vh-dropdown-menu');
+
+    // Open Outing dropdown in Light Mode
+    const outingBtn = qbarHost?.shadowRoot?.querySelector(
+      'button[aria-haspopup="menu"]',
+    ) as HTMLButtonElement;
+    outingBtn.click();
+    await waitFor(() => {
+      expect(
+        qbarHost?.shadowRoot?.querySelector('.vh-dropdown-menu'),
+      ).not.toBeNull();
+    });
+
+    // Tuesday 09:15 -> STS2011 Live Now
+    await syncNextClassPill(document, new Date(2026, 11, 8, 9, 15, 0));
+
+    const pill = document.querySelector('#vh-next-class') as HTMLElement;
+    expect(pill).not.toBeNull();
+    const barControl = document.querySelector('#vtopHeaderBarControl');
+    expect(pill.parentElement).toBe(barControl);
+    expect(pill.nextElementSibling).toBe(actionsHost);
+    expect(logoutHost?.parentElement).toBe(barControl);
+    expect(pill.classList.contains('live')).toBe(true);
+
+    // Insights style uses sleek translucent chip without clunky heavy shadow box and includes light-mode pill styling
+    const insightsCss = document.querySelector('#vh-insights-style')?.textContent ?? '';
+    expect(insightsCss).not.toContain('right: 390px');
+    expect(insightsCss).toContain('html:not([data-vtop-dark="true"]) #vh-next-class');
+
+    // Light nav CSS anchors #vh-next-class to the right (margin-left: auto) before nav-actions, leaving left links alone
+    // and gating #vh-next-class.show ~ vtop-helper-nav-actions inside @media (min-width: 992px) so hidden #vh-next-class
+    // (on weekends or smaller viewports) never drops margin-left: auto from vtop-helper-nav-actions
+    const lightNavCss =
+      document.querySelector('style[data-vtop-helper-style="quickbar-nav"]')?.textContent ?? '';
+    expect(lightNavCss).toContain('@media (min-width: 992px)');
+    expect(lightNavCss).toContain('#vtopHeader #vtopHeaderBarControl > #vh-next-class.show');
+    expect(lightNavCss).toContain('margin-right: 10px !important');
+    expect(lightNavCss).toContain('#vtopHeader #vtopHeaderBarControl > #vh-next-class.show ~ vtop-helper-nav-actions');
+    expect(lightNavCss).toContain(':not(#vh-next-class)');
+
+    // Repeating syncNextClassPill when classes end (weekend/Sunday) removes .show/.live cleanly without duplicate nodes
+    await syncNextClassPill(document, new Date(2026, 11, 9, 10, 0, 0));
+    expect(document.querySelectorAll('#vh-next-class')).toHaveLength(1);
+    const pillNow = document.querySelector('#vh-next-class') as HTMLElement;
+    expect(pillNow.classList.contains('show')).toBe(true);
+
+    // Clicking NOW pill triggers timetable navigation
+    const navSpy = vi
+      .spyOn(vitapAdapter, 'triggerNav')
+      .mockReturnValue({ ok: true });
+    pill.click();
+    expect(navSpy).toHaveBeenCalledWith(document, 'timetable');
+    navSpy.mockRestore();
+
+    // Session expiry removing #vtopHeader clears .show/.live cleanly without throwing
+    document.querySelector('nav#vtopHeader')?.remove();
+    await syncNextClassPill(document, new Date(2026, 11, 9, 10, 0, 0));
+    expect(pill.classList.contains('show')).toBe(false);
+    expect(pill.classList.contains('live')).toBe(false);
+
+    pill.remove();
+    document.querySelector('#vh-insights-style')?.remove();
+    handle?.unmount();
+    ctx.notifyInvalidated();
+    document.body.innerHTML = '';
+  });
+
+  it('renders Quick Search icon right before Timetable, opens Ctrl+K Command Palette on click without bubbling, and styles Light & Dark modes', async () => {
+    const parsedShell = loadShellDoc();
+    document.body.innerHTML = parsedShell.body.innerHTML;
+
+    const bar = document.querySelector('#vtopHeaderBarControl') as HTMLElement;
+    const printBtn = document.createElement('a');
+    printBtn.id = 'printVTOPCoreDocument';
+    printBtn.textContent = 'Print';
+    bar.prepend(printBtn);
+
+    const navBubbleSpy = vi.fn();
+    bar.closest('nav')?.addEventListener('click', navBubbleSpy);
+
+    const ctx = new ContentScriptContext('test-quickbar-search');
+    const handle = await mountQuickBar(ctx, document, vitapAdapter, DEFAULT_SETTINGS, 'timetable');
+
+    const qbarHost = document.querySelector('vtop-helper-quick-bar') as HTMLElement;
+    expect(printBtn.nextElementSibling).toBe(qbarHost);
+
+    const shadow = qbarHost.shadowRoot!;
+    const qbarGroup = shadow.querySelector('.vh-qbar-group')!;
+    const buttons = [...qbarGroup.querySelectorAll('button')];
+    const searchBtn = shadow.querySelector('button[aria-label="Quick Search (Ctrl+K)"]') as HTMLButtonElement;
+    expect(searchBtn).not.toBeNull();
+    expect(searchBtn.getAttribute('title')).toBe('Quick Search (Ctrl+K)');
+    expect(searchBtn.querySelector('svg')).not.toBeNull();
+    expect(searchBtn.querySelector('.vh-search-label')?.textContent).toBe('Search');
+    // Immediately before Timetable inside the left group (after Print icon in navbar)
+    expect(buttons[0]).toBe(searchBtn);
+    expect(buttons[1]?.textContent?.trim()).toBe('Timetable');
+
+    const shadowCss = shadow.querySelector('style')?.textContent ?? '';
+    expect(shadowCss).toContain('.vh-search-btn');
+    expect(shadowCss).toContain('width: auto;');
+    expect(shadowCss).toContain('padding: 0 10px;');
+    expect(shadowCss).toContain('gap: 6px;');
+    expect(shadowCss).toContain('.vh-search-label');
+    expect(shadowCss).toContain('@media (max-width: 1120px)');
+    expect(shadowCss).toContain('.vh-qbar[data-theme="light"] .vh-search-btn');
+
+    // Clicking Search button opens #vh-palette and focuses its input without bubbling to #vtopHeader
+    fireEvent.click(searchBtn);
+    const palette = document.getElementById('vh-palette') as HTMLElement;
+    expect(palette).not.toBeNull();
+    expect(palette.classList.contains('open')).toBe(true);
+    expect(document.activeElement).toBe(palette.querySelector('input'));
+    expect(navBubbleSpy).not.toHaveBeenCalled();
+
+    // Clicking Search button again or triggering custom event toggles / opens cleanly with zero duplicate palette DOM nodes
+    fireEvent.click(searchBtn);
+    expect(palette.classList.contains('open')).toBe(false);
+
+    window.dispatchEvent(new CustomEvent(OPEN_COMMAND_PALETTE_EVENT));
+    expect(palette.classList.contains('open')).toBe(true);
+    expect(document.querySelectorAll('#vh-palette')).toHaveLength(1);
+    expect(document.querySelectorAll('#vh-palette-style')).toHaveLength(1);
+
+    palette.remove();
+    document.getElementById('vh-palette-style')?.remove();
+    handle?.unmount();
     ctx.notifyInvalidated();
     document.body.innerHTML = '';
   });

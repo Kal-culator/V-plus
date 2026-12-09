@@ -1,7 +1,6 @@
 import '../features/timetable-tools';
 import '../features/insights';
 import '../features/next-class';
-import '../features/remember-semester';
 import '../features/command-palette';
 import '../features/dark-mode/avatarFix';
 import '../features/semester-filter';
@@ -15,17 +14,27 @@ import {
   mountAttendanceCalcUi,
   type AttendanceCalcMountHandle,
 } from '../features/attendance-calc';
+import { tryAutoStudentLogin } from '../features/auto-student-login';
+import {
+  handleOtpVerificationScreen,
+  mountCaptchaSolver,
+  resetAutoLoginAttempts,
+  resetMissingCaptchaReloads,
+  type CaptchaSolverMountHandle,
+} from '../features/captcha-solver';
 import {
   mountCgpaCalcUi,
   type CgpaCalcMountHandle,
 } from '../features/cgpa-calc';
 import { applyDarkMode } from '../features/dark-mode';
 import { mountStandaloneLogout } from '../features/logout';
+import { syncNextClassPill } from '../features/next-class';
 import { applyPrivacyMode } from '../features/privacy-mode';
 import {
   mountQuickBar,
   type QuickBarMountHandle,
 } from '../features/quick-bar';
+import { autoSelectActiveSemester } from '../features/remember-semester';
 import {
   ensureBaseLayoutFix,
   syncSidePanelClearance,
@@ -103,6 +112,7 @@ export default defineContentScript({
     let invalidated = false;
     let quickBarHandle: QuickBarMountHandle | null = null;
     let standaloneLogoutCleanup: (() => void) | null = null;
+    let captchaSolverHandle: CaptchaSolverMountHandle | null = null;
     let activePageHandle: PageMountHandle | null = null;
     let activePageKey: VtopPageKind | null = null;
     let activePageAnchor: Element | null = null;
@@ -167,8 +177,8 @@ export default defineContentScript({
 
     const syncNativeOverlays = () => {
       ensureBaseLayoutFix(document);
-      syncSidePanelClearance(document);
       applyDarkMode(document, currentSettings.features.darkMode);
+      syncSidePanelClearance(document);
       applyPrivacyMode(
         document,
         {
@@ -226,6 +236,35 @@ export default defineContentScript({
             standaloneLogoutCleanup();
             standaloneLogoutCleanup = null;
           }
+
+          if (loggedIn) {
+            resetAutoLoginAttempts(document);
+            resetMissingCaptchaReloads(document);
+          } else {
+            handleOtpVerificationScreen(document);
+          }
+
+          if (!loggedIn) {
+            if (!captchaSolverHandle || !captchaSolverHandle.isConnected()) {
+              captchaSolverHandle?.unmount();
+              captchaSolverHandle = mountCaptchaSolver(ctx, document, {
+                enabled: currentSettings.features.autoSolveCaptcha,
+                recoverMissingCaptcha: true,
+                autoSubmitLogin: currentSettings.features.autoSubmitLogin,
+                autoStudentLogin: currentSettings.features.autoStudentLogin,
+              });
+            } else {
+              captchaSolverHandle.updateOptions?.({
+                enabled: currentSettings.features.autoSolveCaptcha,
+                recoverMissingCaptcha: true,
+                autoSubmitLogin: currentSettings.features.autoSubmitLogin,
+                autoStudentLogin: currentSettings.features.autoStudentLogin,
+              });
+            }
+          } else if (captchaSolverHandle) {
+            captchaSolverHandle.unmount();
+            captchaSolverHandle = null;
+          }
         });
     };
 
@@ -244,12 +283,21 @@ export default defineContentScript({
               .some(
                 (attr) =>
                   attr.startsWith('data-vtop-privacy-') ||
-                  attr.startsWith('data-vtop-dark-'),
+                  attr.startsWith('data-vtop-dark-') ||
+                  attr.startsWith('data-vh-') ||
+                  attr === 'data-vtop-helper-clearance',
               ))),
       onRouteChange: (route) => {
+        tryAutoStudentLogin(document, {
+          enabled: currentSettings.features.autoStudentLogin,
+        });
+        void autoSelectActiveSemester(document, {
+          enabled: currentSettings.features.rememberSemester,
+        });
         syncNativeOverlays();
         syncShellUi(route.loggedIn, route.page);
         syncPageUi(route.page);
+        void syncNextClassPill(document);
       },
     });
 
@@ -295,6 +343,8 @@ export default defineContentScript({
       quickBarHandle = null;
       standaloneLogoutCleanup?.();
       standaloneLogoutCleanup = null;
+      captchaSolverHandle?.unmount();
+      captchaSolverHandle = null;
       clearActivePage();
     });
   },

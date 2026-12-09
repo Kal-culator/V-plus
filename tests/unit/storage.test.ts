@@ -31,6 +31,9 @@ describe('storage schema and client', () => {
     expect(settings).toEqual(DEFAULT_SETTINGS);
     expect(settings.features.privacyMode).toBe(false);
     expect(settings.features.darkMode).toBe(true);
+    expect(settings.features.autoSolveCaptcha).toBe(true);
+    expect(settings.features.autoSubmitLogin).toBe(true);
+    expect(settings.features.rememberSemester).toBe(true);
     expect(settings.attendanceTargetPercent).toBe(75);
     expect(settings.isNinePointer).toBe(false);
     expect(settings.privacyPeek).toBe(false);
@@ -45,6 +48,10 @@ describe('storage schema and client', () => {
       'timetable',
       'attendanceCalc',
       'cgpaCalc',
+      'autoStudentLogin',
+      'autoSolveCaptcha',
+      'autoSubmitLogin',
+      'rememberSemester',
     ];
 
     await setFeatureEnabled('privacyMode', true);

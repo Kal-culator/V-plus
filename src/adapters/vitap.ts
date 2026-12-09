@@ -47,8 +47,10 @@ export interface VitapSelectorMap {
  * Unverified page markers and grade/cgpa selectors remain explicit TODO stubs until fixtures arrive.
  */
 export const VITAP_SELECTORS: VitapSelectorMap = {
-  loggedInMarkerSelector: '#authorizedIDX, #vtopHeader',
-  loginFormMarkerSelector: null, // TODO(tests/fixtures/login.html): login form marker
+  loggedInMarkerSelector:
+    '#authorizedIDX, #logoutForm1, form[action*="/vtop/logout" i], #authorizedID, #navbarDropdown, #expandedSideBar, #sidePanel, #vtopHeader',
+  loginFormMarkerSelector:
+    'form[action*="/vtop/login" i], #vtopLoginForm, #stdForm, form[action*="/vtop/prelogin/setup" i], .g-recaptcha, .grecaptcha-badge, iframe[src*="recaptcha" i], iframe[title*="recaptcha" i]',
   contentRootSelector: '#core-container',
   logoutTriggerSelector:
     '#logoutForm1 button[type="submit"], form[action="/vtop/logout"] button[type="submit"]',
@@ -149,6 +151,11 @@ function safeQueryAll(root: ParentNode, selectors: readonly string[]): HTMLEleme
   return [...seen];
 }
 
+const STRONG_LOGGED_IN_PROOF_SELECTOR =
+  '#authorizedIDX, #logoutForm1, form[action*="/vtop/logout" i], #authorizedID, #navbarDropdown, #expandedSideBar, #sidePanel';
+const LOGIN_OR_PRELOGIN_PATH_RE =
+  /^\/vtop\/(?:login|open\/page|prelogin\/setup)\/?$/i;
+
 /** Build a VTOP DOM adapter bound to an explicit selector map (defaults to verified VITAP_SELECTORS). */
 export function createVitapAdapter(
   selectors: VitapSelectorMap = VITAP_SELECTORS,
@@ -157,7 +164,23 @@ export function createVitapAdapter(
     if (safeQuery(doc, selectors.loginFormMarkerSelector)) {
       return false;
     }
-    return safeQuery(doc, selectors.loggedInMarkerSelector) !== null;
+    const marker = safeQuery(doc, selectors.loggedInMarkerSelector);
+    if (!marker) {
+      return false;
+    }
+    if (selectors === VITAP_SELECTORS && marker.id === 'vtopHeader') {
+      const hasStrongProof = safeQuery(doc, STRONG_LOGGED_IN_PROOF_SELECTOR) !== null;
+      if (!hasStrongProof) {
+        const pathname = doc.location?.pathname ?? doc.defaultView?.location?.pathname ?? '';
+        if (
+          LOGIN_OR_PRELOGIN_PATH_RE.test(pathname) ||
+          doc.querySelector('input[type="password"]') !== null
+        ) {
+          return false;
+        }
+      }
+    }
+    return true;
   };
 
   const getContentRoot = (doc: Document): HTMLElement | null =>

@@ -212,6 +212,11 @@ const GAP_CSS = `
   background: repeating-linear-gradient(135deg, rgba(70, 196, 184, 0.12) 0 8px, rgba(70, 196, 184, 0.03) 8px 16px);
   color: #7ee8dc; font-size: 11px; font-weight: 700; letter-spacing: 0.02em; overflow: hidden; white-space: nowrap;
 }
+.vh-tt-root[data-theme="light"] .vh-gap {
+  border-color: rgba(13, 148, 136, 0.52);
+  background: repeating-linear-gradient(135deg, rgba(20, 184, 166, 0.12) 0 8px, rgba(20, 184, 166, 0.03) 8px 16px);
+  color: #0f766e;
+}
 `;
 
 function ensureGapStyle(root: Root): void {
@@ -353,10 +358,12 @@ function schedule(): void {
   timer = window.setTimeout(mount, 250);
 }
 
+let started = false;
 function start(): void {
-  if (window.top !== window) {
+  if (started || window.top !== window || !document.body) {
     return;
   }
+  started = true;
   schedule();
   new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
 }

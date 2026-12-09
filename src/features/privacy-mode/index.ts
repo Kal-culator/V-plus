@@ -208,9 +208,15 @@ function syncMarksToggleAllButton(doc: Document): void {
   const toggleBtn = markForm.querySelector(`[${TOGGLE_ALL_ATTR}="true"]`);
   if (toggleBtn instanceof HTMLButtonElement) {
     const eyes = [...markForm.querySelectorAll(`[${EYE_ATTR}="true"]`)];
-    const allRevealed =
+    const summaryCourses = [
+      ...markForm.querySelectorAll('#vh-marks-card details.vh-course'),
+    ];
+    const allEyesRevealed =
       eyes.length > 0 && eyes.every((b) => b.getAttribute('aria-pressed') === 'true');
-    setToggleTextButtonState(toggleBtn, allRevealed);
+    const allSummaryRevealed =
+      summaryCourses.length === 0 ||
+      summaryCourses.every((d) => d.getAttribute('data-vh-peeked') === 'true');
+    setToggleTextButtonState(toggleBtn, allEyesRevealed && allSummaryRevealed);
   }
 }
 
@@ -231,7 +237,17 @@ function setScopeRevealState(
       setEyeButtonState(doc, btn, nextRevealed);
     }
   }
+  if (scopeRoot === doc || (scopeRoot instanceof Element && scopeRoot.id === 'studentMarkView')) {
+    for (const details of doc.querySelectorAll('#vh-marks-card details.vh-course')) {
+      if (nextRevealed) {
+        details.setAttribute('data-vh-peeked', 'true');
+      } else {
+        details.removeAttribute('data-vh-peeked');
+      }
+    }
+  }
   syncMarksToggleAllButton(doc);
+  doc.dispatchEvent(new CustomEvent('vtop-helper:privacy-updated'));
 }
 
 function ensureMarksToolbar(doc: Document): void {
@@ -244,8 +260,9 @@ function ensureMarksToolbar(doc: Document): void {
     markForm.querySelector(`[${TOOLBAR_ATTR}="true"]`)?.remove();
     return;
   }
-  if (!markForm.querySelector(`[${TOOLBAR_ATTR}="true"]`)) {
-    const toolbar = doc.createElement('div');
+  let toolbar = markForm.querySelector(`[${TOOLBAR_ATTR}="true"]`);
+  if (!toolbar) {
+    toolbar = doc.createElement('div');
     toolbar.setAttribute(TOOLBAR_ATTR, 'true');
 
     const toggleAllBtn = doc.createElement('button');
@@ -254,13 +271,20 @@ function ensureMarksToolbar(doc: Document): void {
     toggleAllBtn.setAttribute('aria-pressed', 'false');
     toggleAllBtn.textContent = 'Show All';
     toolbar.appendChild(toggleAllBtn);
+  }
 
+  const summaryChips = markForm.querySelector('#vh-marks-card .vh-chips');
+  if (summaryChips) {
+    if (toolbar.parentElement !== summaryChips) {
+      summaryChips.prepend(toolbar);
+    }
+  } else {
     const tableContainer =
       markForm.querySelector('#fixedTableContainer') ??
       markForm.querySelector('table.customTable');
-    if (tableContainer) {
+    if (tableContainer && toolbar.nextElementSibling !== tableContainer) {
       tableContainer.before(toolbar);
-    } else {
+    } else if (!tableContainer && toolbar.parentElement !== markForm) {
       markForm.prepend(toolbar);
     }
   }
@@ -313,6 +337,11 @@ function bindClickPeekOnce(doc: Document): void {
     return;
   }
   peekClickBoundDocs.add(doc);
+  doc.addEventListener('vtop-helper:marks-summary-eye-toggled', () => {
+    if (doc.documentElement.dataset.vtopPrivacy === 'true') {
+      syncMarksToggleAllButton(doc);
+    }
+  });
   doc.addEventListener(
     'click',
     (event) => {
@@ -462,6 +491,7 @@ export function applyPrivacyMode(
       }
     }
     removeMarksExtras(doc);
+    doc.dispatchEvent(new CustomEvent('vtop-helper:privacy-updated'));
     return;
   }
 
@@ -520,6 +550,7 @@ export function applyPrivacyMode(
   }
 
   ensureMarksToolbar(doc);
+  doc.dispatchEvent(new CustomEvent('vtop-helper:privacy-updated'));
 }
 
 /** Mask string values cleanly inside Shadow DOM components when privacy mode is active. */

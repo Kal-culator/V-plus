@@ -54,12 +54,17 @@ function run(): void {
 }
 
 let timer: number | undefined;
+let started = false;
 function schedule(): void {
   window.clearTimeout(timer);
   timer = window.setTimeout(run, 60);
 }
 
 function start(): void {
+  if (started || !document.body) {
+    return;
+  }
+  started = true;
   schedule();
   new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
 }

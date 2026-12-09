@@ -1,4 +1,8 @@
-import { getCachedTimetable } from '../../core/storage/client';
+import { vitapAdapter } from '../../adapters/vitap';
+import {
+  getActiveLiveTimetable,
+  watchActiveLiveTimetable,
+} from '../../core/storage/client';
 import { ensureStyle, h } from '../insights/shared';
 
 interface SlotLike {
@@ -99,42 +103,110 @@ function compute(slots: SlotLike[], now: Date): State {
 
 let slots: SlotLike[] = [];
 let pill: HTMLElement | null = null;
+let started = false;
+let unwatchLiveTimetable: (() => void) | null = null;
 
 async function reload(): Promise<void> {
   try {
-    slots = slotsOf(await getCachedTimetable());
+    slots = slotsOf(await getActiveLiveTimetable());
   } catch {
     /* ignore */
   }
 }
 
-function ensurePill(): HTMLElement {
-  if (pill && pill.isConnected) {
+function mountPillInHeader(doc: Document, el: HTMLElement): boolean {
+  const barControl = doc.querySelector('#vtopHeaderBarControl');
+  if (!barControl) {
+    return false;
+  }
+  const beforeRight =
+    barControl.querySelector('vtop-helper-nav-actions') ??
+    barControl.querySelector('.navbar-nav.ms-auto') ??
+    barControl.querySelector('.navbar-nav');
+  if (beforeRight) {
+    if (el.parentElement !== barControl || el.nextElementSibling !== beforeRight) {
+      barControl.insertBefore(el, beforeRight);
+    }
+  } else if (el.parentElement !== barControl) {
+    barControl.appendChild(el);
+  }
+  return true;
+}
+
+function availablePillWidth(barControl: Element, el: HTMLElement): number | null {
+  const barRect = barControl.getBoundingClientRect();
+  if (barRect.width <= 0) {
+    return null;
+  }
+  let occupiedWidth = 0;
+  for (const child of barControl.children) {
+    if (child === el || child.id === 'quickLinks') {
+      continue;
+    }
+    const style = barControl.ownerDocument.defaultView?.getComputedStyle(child);
+    if (style?.display === 'none') {
+      continue;
+    }
+    occupiedWidth += child.getBoundingClientRect().width;
+  }
+  return Math.floor(barRect.width - occupiedWidth - 20);
+}
+
+function ensurePill(doc: Document): HTMLElement {
+  if (pill && pill.ownerDocument === doc && pill.isConnected) {
+    mountPillInHeader(doc, pill);
     return pill;
   }
-  ensureStyle();
-  pill = h('div');
-  pill.id = 'vh-next-class';
+  const existing = doc.getElementById('vh-next-class');
+  if (existing) {
+    pill = existing;
+    mountPillInHeader(doc, pill);
+    return pill;
+  }
+  ensureStyle(doc);
+  const btn = doc.createElement('button');
+  btn.type = 'button';
+  btn.id = 'vh-next-class';
+  btn.dataset.vtopHelperHost = 'true';
+  pill = btn;
   pill.addEventListener('click', () => {
-    const link = [...document.querySelectorAll<HTMLElement>('nav#vtopHeader a')].find((a) =>
-      /timetable/i.test(a.textContent ?? ''),
-    );
-    link?.click();
+    if (!vitapAdapter.triggerNav(doc, 'timetable').ok) {
+      const link = [...doc.querySelectorAll<HTMLElement>('nav#vtopHeader a')].find((a) =>
+        /timetable/i.test(a.textContent ?? ''),
+      );
+      link?.click();
+    }
   });
-  document.body.appendChild(pill);
+  if (!mountPillInHeader(doc, pill)) {
+    doc.body.appendChild(pill);
+  }
   return pill;
 }
 
-function update(): void {
-  const nav = document.querySelector('nav#vtopHeader');
-  const state = nav ? compute(slots, new Date()) : null;
+function update(doc = document, now = new Date()): void {
+  const nav = doc.querySelector('nav#vtopHeader');
+  const state = nav ? compute(slots, now) : null;
   if (!nav || !state) {
-    pill?.classList.remove('show');
+    pill?.classList.remove('show', 'live');
+    if (!nav && pill?.isConnected) {
+      pill.remove();
+    }
     return;
   }
-  const el = ensurePill();
-  const r = nav.getBoundingClientRect();
-  el.style.top = `${r.top + r.height / 2}px`;
+  const el = ensurePill(doc);
+  const barControl = doc.querySelector('#vtopHeaderBarControl');
+  if (barControl) {
+    const budget = availablePillWidth(barControl, el);
+    if (budget !== null) {
+      if (budget < 150) {
+        el.classList.remove('show', 'live');
+        return;
+      }
+      el.style.maxWidth = `${Math.min(250, budget)}px`;
+    } else {
+      el.style.removeProperty('max-width');
+    }
+  }
 
   const s = state.p.s;
   const place = s.venue || s.slot || '';
@@ -156,19 +228,39 @@ function update(): void {
   );
 }
 
+/** Refresh and render the top navbar live/next class indicator pill inside #vtopHeaderBarControl. */
+export async function syncNextClassPill(
+  doc: Document = document,
+  now: Date = new Date(),
+): Promise<void> {
+  await reload();
+  update(doc, now);
+}
+
 function start(): void {
-  if (window.top !== window) {
+  if (started || window.top !== window) {
     return;
   }
-  void reload().then(update);
-  window.setInterval(update, 15000);
+  started = true;
+  void reload().then(() => update(document, new Date()));
+  try {
+    unwatchLiveTimetable?.();
+    unwatchLiveTimetable = watchActiveLiveTimetable((next) => {
+      slots = slotsOf(next);
+      update(document, new Date());
+    });
+  } catch {
+    /* ignore in isolated contexts */
+  }
+  window.setInterval(() => update(document, new Date()), 15000);
   window.setInterval(() => void reload(), 60000);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
-      void reload().then(update);
+      void reload().then(() => update(document, new Date()));
     }
   });
-  window.addEventListener('resize', update);
+  window.addEventListener('resize', () => update(document, new Date()));
+  document.addEventListener('vtop-helper:quickbar-mounted', () => update(document, new Date()));
 }
 
 if (document.readyState === 'loading') {

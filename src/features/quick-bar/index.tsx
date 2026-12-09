@@ -12,6 +12,7 @@ import type {
 } from '../../adapters/vitap';
 import { setFeatureEnabled } from '../../core/storage/client';
 import type { ExtensionSettings } from '../../core/storage/schema';
+import { toggleCommandPalette } from '../command-palette';
 import { LogoutButton } from '../logout';
 
 const QUICKBAR_LIGHT_DOM_STYLE_ATTR = 'data-vtop-helper-style';
@@ -19,6 +20,11 @@ const QUICKBAR_LIGHT_DOM_STYLE_VAL = 'quickbar-nav';
 const QUICKLINKS_REPLACED_ATTR = 'data-vtop-helper-replaced';
 
 const QUICKBAR_LIGHT_CSS = `
+#vtopHeader {
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
 #vtopHeader > .container-fluid {
   display: flex !important;
   justify-content: flex-start !important;
@@ -26,6 +32,8 @@ const QUICKBAR_LIGHT_CSS = `
   flex-wrap: nowrap !important;
   gap: 6px !important;
   width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
 }
 
 #vtopHeader #vtopHeaderBarControl,
@@ -37,8 +45,17 @@ const QUICKBAR_LIGHT_CSS = `
   flex: 1 1 auto !important;
   flex-basis: auto !important;
   min-width: 0 !important;
+  max-width: 100% !important;
   width: auto !important;
   gap: 6px !important;
+  box-sizing: border-box !important;
+}
+
+#vtopHeader .navbar-brand img {
+  width: auto !important;
+  max-width: 128px !important;
+  max-height: 38px !important;
+  height: auto !important;
 }
 
 #vtopHeader .justify-content-between {
@@ -77,7 +94,7 @@ const QUICKBAR_LIGHT_CSS = `
   visibility: hidden !important;
 }
 
-#vtopHeader #vtopHeaderBarControl > :not(vtop-helper-nav-actions):not(vtop-helper-nav-logout):not(.navbar-nav):not(vtop-helper-quick-bar) {
+#vtopHeader #vtopHeaderBarControl > :not(vtop-helper-nav-actions):not(vtop-helper-nav-logout):not(.navbar-nav):not(vtop-helper-quick-bar):not(#vh-next-class) {
   margin-left: 0 !important;
   margin-right: 0 !important;
 }
@@ -105,16 +122,38 @@ vtop-helper-nav-actions {
   flex: 0 0 auto !important;
 }
 
+@media (min-width: 992px) {
+  #vtopHeader #vtopHeaderBarControl > #vh-next-class.show {
+    margin-left: auto !important;
+    margin-right: 10px !important;
+  }
+
+  #vtopHeader #vtopHeaderBarControl > #vh-next-class.show ~ vtop-helper-nav-actions {
+    margin-left: 0 !important;
+  }
+
+  #vtopHeader #vtopHeaderBarControl > #vh-next-class.show ~ .navbar-nav.ms-auto,
+  #vtopHeader #vtopHeaderBarControl > #vh-next-class.show ~ ul.navbar-nav {
+    margin-left: 2px !important;
+  }
+}
+
 #vtopHeader #vtopHeaderBarControl > .navbar-nav.ms-auto,
 #vtopHeader #vtopHeaderBarControl > ul.navbar-nav,
 #vtopHeader .navbar-nav.ms-auto {
-  margin-left: 4px !important;
-  margin-right: 4px !important;
+  margin-left: 2px !important;
+  margin-right: 2px !important;
   flex: 0 0 auto !important;
   display: flex !important;
   flex-direction: row !important;
   align-items: center !important;
-  gap: 6px !important;
+  gap: 4px !important;
+}
+
+#vtopHeader .navbar-nav .navbar-text,
+#vtopHeader .navbar-nav .nav-link {
+  white-space: nowrap !important;
+  font-size: 12.5px !important;
 }
 
 #vtopHeader #vtopHeaderBarControl > vtop-helper-nav-logout,
@@ -179,7 +218,7 @@ const NAV_ACTIONS_SHADOW_CSS = `
     visibility: visible !important;
     align-items: center !important;
     flex: 0 0 auto !important;
-    margin-left: auto !important;
+    margin-left: auto;
     vertical-align: middle !important;
   }
 
@@ -235,6 +274,73 @@ const QUICKBAR_SHADOW_CSS = `
     align-items: center;
     flex-wrap: nowrap;
     gap: 2px;
+  }
+
+  .vh-search-btn {
+    width: auto;
+    height: 32px;
+    padding: 0 10px;
+    margin: 0 2px 0 0;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.05);
+    color: rgba(241, 245, 249, 0.9);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 100ms ease;
+  }
+
+  .vh-search-btn:hover {
+    background: rgba(255, 255, 255, 0.11);
+    border-color: rgba(148, 163, 184, 0.3);
+    color: #ffffff;
+  }
+
+  .vh-search-btn:active {
+    transform: translateY(1px);
+  }
+
+  .vh-search-btn:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 1px;
+  }
+
+  .vh-qbar[data-theme="light"] .vh-search-btn {
+    border-color: rgba(255, 255, 255, 0.24);
+    background: rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.94);
+  }
+
+  .vh-qbar[data-theme="light"] .vh-search-btn:hover {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.38);
+    color: #ffffff;
+  }
+
+  .vh-search-label {
+    line-height: 1;
+  }
+
+  @media (max-width: 1120px) {
+    .vh-search-btn {
+      width: 32px;
+      padding: 0;
+      gap: 0;
+    }
+
+    .vh-search-label {
+      display: none;
+    }
   }
 
   .vh-qbar-btn {
@@ -332,6 +438,23 @@ const QUICKBAR_SHADOW_CSS = `
   .vh-dropdown-item.is-active {
     background: rgba(255, 255, 255, 0.09);
     color: #ffffff;
+  }
+
+  .vh-qbar[data-theme="light"] .vh-dropdown-menu {
+    border: 1px solid rgba(15, 23, 42, 0.14);
+    background: rgba(255, 255, 255, 0.98);
+    color: #0f172a;
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+  }
+
+  .vh-qbar[data-theme="light"] .vh-dropdown-item {
+    color: #334155;
+  }
+
+  .vh-qbar[data-theme="light"] .vh-dropdown-item:hover,
+  .vh-qbar[data-theme="light"] .vh-dropdown-item.is-active {
+    background: rgba(15, 23, 42, 0.07);
+    color: #0f172a;
   }
 `;
 
@@ -458,6 +581,32 @@ export function NavActionIcons({ settings }: { settings: ExtensionSettings }) {
   );
 }
 
+function SearchIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="15"
+      height="15"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="7" />
+      <line x1="20" y1="20" x2="16.2" y2="16.2" />
+    </svg>
+  );
+}
+
+function getQuickSearchLabel(): string {
+  const isMac =
+    typeof navigator !== 'undefined' &&
+    /mac/i.test(navigator.platform || navigator.userAgent || '');
+  return `Quick Search (${isMac ? '⌘K' : 'Ctrl+K'})`;
+}
+
 export interface QuickBarProps {
   doc: Document;
   adapter: VitapAdapter;
@@ -517,10 +666,31 @@ export function QuickBar({
 
   const isOutingActive =
     activePage === 'outing-weekend' || activePage === 'outing-general';
+  const searchLabel = getQuickSearchLabel();
 
   return (
-    <nav className="vh-qbar" aria-label="VTOP Quick Access">
+    <nav
+      className="vh-qbar"
+      data-theme={settings.features.darkMode ? 'dark' : 'light'}
+      aria-label="VTOP Quick Access"
+    >
       <div className="vh-qbar-group">
+        <button
+          type="button"
+          className="vh-search-btn"
+          aria-label={searchLabel}
+          title={searchLabel}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setOutingOpen(false);
+            toggleCommandPalette(doc);
+          }}
+        >
+          <SearchIcon />
+          <span className="vh-search-label">Search</span>
+        </button>
+
         {PRIMARY_NAV_ITEMS.map((item) => {
           const active = pageMatchesNavTarget(activePage, item.target);
           return (
@@ -904,6 +1074,7 @@ export function mountQuickBar(
       };
 
       activeCleanupByDoc.set(doc, unmount);
+      doc.dispatchEvent(new CustomEvent('vtop-helper:quickbar-mounted'));
 
       resultingHandle = {
         update: (nextSettings, nextActivePage) => {

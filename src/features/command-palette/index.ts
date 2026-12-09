@@ -1,6 +1,9 @@
+export const OPEN_COMMAND_PALETTE_EVENT = 'vtop-helper:open-command-palette';
+
 type Entry = { label: string; hint: string; run: () => void };
 
 const ID = 'vh-palette';
+const STYLE_ID = 'vh-palette-style';
 const CSS = `
 #${ID} { position: fixed; inset: 0; z-index: 2147483000; display: none; align-items: flex-start;
   justify-content: center; padding-top: 14vh; background: rgba(4, 8, 18, 0.55);
@@ -19,12 +22,20 @@ const CSS = `
 #${ID} .vh-p-empty { padding: 18px; color: #7d8aa6; font-size: 13.5px; text-align: center; }
 `;
 
+let activeDoc: Document | null = null;
 let root: HTMLElement | null = null;
 let input: HTMLInputElement;
 let list: HTMLUListElement;
 let entries: Entry[] = [];
 let shown: Entry[] = [];
 let sel = 0;
+
+const boundDocs = new WeakSet<Document>();
+const boundWindows = new WeakSet<Window>();
+
+function resolveDoc(doc?: Document): Document | null {
+  return doc ?? (typeof document !== 'undefined' ? document : null);
+}
 
 function labelOf(el: HTMLElement): string {
   const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -38,7 +49,7 @@ function labelOf(el: HTMLElement): string {
   );
 }
 
-function collect(): Entry[] {
+function collect(doc: Document): Entry[] {
   const out: Entry[] = [];
   const seen = new Set<string>();
   const roots: Array<[string, string]> = [
@@ -46,7 +57,7 @@ function collect(): Entry[] {
     ['#sidePanel', 'Sidebar'],
   ];
   for (const [sel2, hint] of roots) {
-    const r = document.querySelector(sel2);
+    const r = doc.querySelector(sel2);
     if (!r) {
       continue;
     }
@@ -60,32 +71,44 @@ function collect(): Entry[] {
       out.push({ label, hint, run: () => el.click() });
     }
   }
-  out.push({ label: 'Export timetable to calendar (.ics)', hint: 'Action', run: () => document.dispatchEvent(new CustomEvent('vh:export-ics')) });
+  out.push({
+    label: 'Export timetable to calendar (.ics)',
+    hint: 'Action',
+    run: () => doc.dispatchEvent(new CustomEvent('vh:export-ics')),
+  });
   out.push({ label: 'Reload page', hint: 'Action', run: () => location.reload() });
-  out.push({ label: 'Scroll to top', hint: 'Action', run: () => window.scrollTo({ top: 0, behavior: 'smooth' }) });
+  out.push({
+    label: 'Scroll to top',
+    hint: 'Action',
+    run: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
+  });
   return out;
 }
 
 function render(): void {
+  const doc = activeDoc ?? resolveDoc();
+  if (!doc) {
+    return;
+  }
   const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
   shown = entries.filter((e) => words.every((w) => e.label.toLowerCase().includes(w)));
   sel = Math.min(sel, Math.max(shown.length - 1, 0));
   list.replaceChildren();
   if (shown.length === 0) {
-    const d = document.createElement('div');
+    const d = doc.createElement('div');
     d.className = 'vh-p-empty';
     d.textContent = 'Nothing matches';
     list.appendChild(d);
     return;
   }
   shown.forEach((e, i) => {
-    const li = document.createElement('li');
+    const li = doc.createElement('li');
     if (i === sel) {
       li.className = 'sel';
     }
-    const a = document.createElement('span');
+    const a = doc.createElement('span');
     a.textContent = e.label;
-    const b = document.createElement('small');
+    const b = doc.createElement('small');
     b.textContent = e.hint;
     li.append(a, b);
     li.addEventListener('mousemove', () => {
@@ -95,7 +118,12 @@ function render(): void {
     li.addEventListener('click', () => choose(i));
     list.appendChild(li);
   });
-  list.children[sel]?.scrollIntoView({ block: 'nearest' });
+  const activeRow = list.children[sel] as
+    | { scrollIntoView?: (arg?: ScrollIntoViewOptions) => void }
+    | undefined;
+  if (typeof activeRow?.scrollIntoView === 'function') {
+    activeRow.scrollIntoView({ block: 'nearest' });
+  }
 }
 
 function choose(i: number): void {
@@ -104,15 +132,26 @@ function choose(i: number): void {
   e?.run();
 }
 
-function build(): void {
-  const style = document.createElement('style');
-  style.textContent = CSS;
-  document.head.appendChild(style);
-  root = document.createElement('div');
+function build(doc: Document): void {
+  if (!doc.body) {
+    return;
+  }
+  if (!doc.getElementById(STYLE_ID)) {
+    const style = doc.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+    (doc.head ?? doc.documentElement).appendChild(style);
+  }
+  doc.getElementById(ID)?.remove();
+  root = doc.createElement('div');
   root.id = ID;
-  root.innerHTML = '<div class="vh-p-box"><input placeholder="Jump to a page or action..." /><ul></ul></div>';
-  input = root.querySelector('input') as HTMLInputElement;
-  list = root.querySelector('ul') as HTMLUListElement;
+  const box = doc.createElement('div');
+  box.className = 'vh-p-box';
+  input = doc.createElement('input');
+  input.placeholder = 'Jump to a page or action...';
+  list = doc.createElement('ul');
+  box.append(input, list);
+  root.appendChild(box);
   root.addEventListener('mousedown', (e) => {
     if (e.target === root) {
       close();
@@ -122,25 +161,54 @@ function build(): void {
     sel = 0;
     render();
   });
-  document.body.appendChild(root);
+  doc.body.appendChild(root);
+  activeDoc = doc;
 }
 
-function open(): void {
-  if (!root) {
-    build();
+function open(doc?: Document): void {
+  const targetDoc = resolveDoc(doc);
+  if (!targetDoc || !targetDoc.querySelector('nav#vtopHeader')) {
+    return;
   }
-  entries = collect();
+  if (!root || root.ownerDocument !== targetDoc || !root.isConnected) {
+    build(targetDoc);
+  }
+  if (!root) {
+    return;
+  }
+  activeDoc = targetDoc;
+  entries = collect(targetDoc);
   input.value = '';
   sel = 0;
-  root!.classList.add('open');
+  root.classList.add('open');
   render();
   input.focus();
 }
 function close(): void {
   root?.classList.remove('open');
 }
-function isOpen(): boolean {
-  return !!root?.classList.contains('open');
+function isOpen(doc?: Document): boolean {
+  const targetDoc = resolveDoc(doc);
+  return Boolean(
+    root &&
+      (!targetDoc || root.ownerDocument === targetDoc) &&
+      root.isConnected &&
+      root.classList.contains('open'),
+  );
+}
+
+/** Open and focus the Ctrl+K command palette cleanly when the VTOP header is mounted. */
+export function openCommandPalette(doc?: Document): void {
+  open(doc);
+}
+
+/** Toggle the Ctrl+K command palette open/closed without duplicating listeners or nodes. */
+export function toggleCommandPalette(doc?: Document): void {
+  if (isOpen(doc)) {
+    close();
+    return;
+  }
+  open(doc);
 }
 
 function typing(t: EventTarget | null): boolean {
@@ -148,33 +216,51 @@ function typing(t: EventTarget | null): boolean {
   return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 }
 
-document.addEventListener(
-  'keydown',
-  (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-      e.preventDefault();
-      e.stopPropagation();
-      isOpen() ? close() : open();
-      return;
-    }
-    if (!isOpen()) {
-      if (e.key === '/' && !typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault();
-        open();
-      }
-      return;
-    }
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      close();
-    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % Math.max(shown.length, 1);
-      render();
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      choose(sel);
-    }
-  },
-  true,
-);
+function bindCommandPalette(): void {
+  if (typeof document !== 'undefined' && !boundDocs.has(document)) {
+    boundDocs.add(document);
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+          if (!document.querySelector('nav#vtopHeader')) {
+            return;
+          }
+          e.preventDefault();
+          e.stopPropagation();
+          toggleCommandPalette(document);
+          return;
+        }
+        if (!isOpen(document)) {
+          if (e.key === '/' && !typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            e.preventDefault();
+            open(document);
+          }
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          close();
+        } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % Math.max(shown.length, 1);
+          render();
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          choose(sel);
+        }
+      },
+      true,
+    );
+  }
+
+  if (typeof window !== 'undefined' && !boundWindows.has(window)) {
+    boundWindows.add(window);
+    window.addEventListener(OPEN_COMMAND_PALETTE_EVENT, (event) => {
+      const detail = (event as CustomEvent<{ doc?: Document }> | undefined)?.detail;
+      toggleCommandPalette(detail?.doc);
+    });
+  }
+}
+
+bindCommandPalette();

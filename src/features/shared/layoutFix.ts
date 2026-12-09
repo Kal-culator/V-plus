@@ -52,10 +52,11 @@ body > .container-fluid {
 
 #page-wrapper,
 #b5-pagewrapper {
-  padding: 16px 20px !important;
+  padding: 22px 24px !important;
   box-sizing: border-box !important;
   width: 100% !important;
   max-width: 100% !important;
+  overflow: visible !important;
 }
 
 #main-section,
@@ -67,7 +68,8 @@ body > .container-fluid {
   max-width: 100% !important;
 }
 
-#core-container .row {
+#core-container .row,
+.dataTables_wrapper .row {
   margin-left: 0 !important;
   margin-right: 0 !important;
 }
@@ -113,15 +115,32 @@ export function ensureBaseLayoutFix(doc: Document): void {
  */
 export function syncSidePanelClearance(doc: Document): void {
   const win = doc.defaultView ?? (typeof window !== 'undefined' ? window : null);
-  const coreContainer = doc.querySelector('#core-container');
-  if (!win || !(coreContainer instanceof HTMLElement)) {
+  const vtopHeader = doc.querySelector('#vtopHeader');
+  if (vtopHeader instanceof HTMLElement && doc.body) {
+    const headerRect = vtopHeader.getBoundingClientRect();
+    if (headerRect.height > 0) {
+      const minPadTop = Math.max(66, Math.ceil(headerRect.height) + 4);
+      const currentPad = Number.parseFloat(doc.body.style.paddingTop || '0') || 0;
+      if (currentPad < minPadTop) {
+        doc.body.style.paddingTop = `${minPadTop}px`;
+      }
+    }
+  }
+  const clearanceTargets = doc.querySelectorAll(
+    '#core-container, #b5-pagewrapper, #page-wrapper, #main-section',
+  );
+  if (!win || clearanceTargets.length === 0) {
     return;
   }
 
-  if (coreContainer.hasAttribute(CLEARANCE_ATTR)) {
-    coreContainer.style.removeProperty('padding-left');
-    coreContainer.removeAttribute(CLEARANCE_ATTR);
+  for (const target of clearanceTargets) {
+    if (target instanceof HTMLElement && target.hasAttribute(CLEARANCE_ATTR)) {
+      target.style.removeProperty('padding-left');
+      target.removeAttribute(CLEARANCE_ATTR);
+    }
   }
+
+  const coreContainer = doc.querySelector('#core-container');
 
   const sidePanel = doc.querySelector('#sidePanel');
   if (!(sidePanel instanceof HTMLElement)) {
@@ -155,11 +174,37 @@ export function syncSidePanelClearance(doc: Document): void {
       ? toolbarRect.right
       : 0,
   );
-  const coreRect = coreContainer.getBoundingClientRect();
 
-  if (sidebarRight > coreRect.left + 1) {
-    const overlapPx = Math.ceil(sidebarRight - coreRect.left);
-    coreContainer.style.setProperty('padding-left', `${overlapPx}px`, 'important');
-    coreContainer.setAttribute(CLEARANCE_ATTR, String(overlapPx));
+  let coreAddedPx = 0;
+  if (coreContainer instanceof HTMLElement) {
+    const coreRect = coreContainer.getBoundingClientRect();
+    if (sidebarRight > coreRect.left + 1) {
+      coreAddedPx = Math.ceil(sidebarRight - coreRect.left);
+      coreContainer.style.setProperty('padding-left', `${coreAddedPx}px`, 'important');
+      coreContainer.setAttribute(CLEARANCE_ATTR, String(coreAddedPx));
+    }
+  }
+
+  // Guard inner wrappers (#b5-pagewrapper, #page-wrapper, #main-section) if negative margins or
+  // detached containers pull headings / DataTables controls back underneath #sidePanel.
+  for (const innerSelector of ['#b5-pagewrapper', '#page-wrapper', '#main-section']) {
+    const inner = doc.querySelector(innerSelector);
+    if (!(inner instanceof HTMLElement) || inner === coreContainer) {
+      continue;
+    }
+    const innerRect = inner.getBoundingClientRect();
+    if (innerRect.width <= 0) {
+      continue;
+    }
+    const effectiveLeft =
+      innerRect.left +
+      (coreContainer instanceof HTMLElement && coreContainer.contains(inner)
+        ? coreAddedPx
+        : 0);
+    if (sidebarRight > effectiveLeft + 1) {
+      const innerOverlap = Math.ceil(sidebarRight - effectiveLeft);
+      inner.style.setProperty('padding-left', `${innerOverlap}px`, 'important');
+      inner.setAttribute(CLEARANCE_ATTR, String(innerOverlap));
+    }
   }
 }

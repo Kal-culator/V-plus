@@ -236,4 +236,45 @@ describe('Redesigned Timetable Shadow DOM UI', () => {
     ctx.notifyInvalidated();
     document.body.innerHTML = '';
   });
+
+  it('switches cleanly between dark and light themes via settings.features.darkMode', () => {
+    const doc = makeTimetableDoc();
+    const parsed = parseTimetable(doc);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    const lightSettings: ExtensionSettings = {
+      ...DEFAULT_SETTINGS,
+      features: {
+        ...DEFAULT_SETTINGS.features,
+        darkMode: false,
+      },
+    };
+
+    const { container, rerender } = render(
+      <TimetableGrid
+        doc={doc}
+        data={parsed.data}
+        settings={lightSettings}
+        now={new Date(2026, 11, 8, 9, 15, 0)}
+      />,
+    );
+
+    const root = container.querySelector('.vh-tt-root') as HTMLElement;
+    expect(root).not.toBeNull();
+    expect(root.dataset.theme).toBe('light');
+
+    const lightBlock = container.querySelector('[data-slot-id="TUE-A1-09:00"]') as HTMLElement;
+    expect(lightBlock.style.backgroundColor).not.toBe('');
+
+    rerender(
+      <TimetableGrid
+        doc={doc}
+        data={parsed.data}
+        settings={DEFAULT_SETTINGS}
+        now={new Date(2026, 11, 8, 9, 15, 0)}
+      />,
+    );
+    expect(root.dataset.theme).toBe('dark');
+  });
 });

@@ -5,9 +5,16 @@ export default defineConfig({
   srcDir: 'src',
   manifestVersion: 3,
   manifest: ({ browser }) => ({
-    name: 'VIT-AP VTOP Helper',
+    name: 'V+',
+    version: '1.0.0',
     description:
-      'Local-only dark mode, quick navigation, privacy mode, redesigned timetable, and attendance/CGPA calculators for VIT-AP VTOP.',
+      'Offline dark mode, privacy masking, quick navbar, CAPTCHA solver, timetable, and attendance/CGPA calculators for VIT-AP VTOP.',
+    icons: {
+      16: 'icon/16.png',
+      32: 'icon/32.png',
+      48: 'icon/48.png',
+      128: 'icon/128.png',
+    },
     permissions: ['storage'],
     host_permissions: ['https://vtop.vitap.ac.in/*'],
     ...(browser === 'firefox'
@@ -15,6 +22,7 @@ export default defineConfig({
           browser_specific_settings: {
             gecko: {
               id: 'vitap-vtop-helper@local.extension',
+              strict_min_version: '128.0',
               data_collection_permissions: {
                 required: ['none'],
               },

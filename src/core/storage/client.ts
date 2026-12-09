@@ -11,6 +11,7 @@ import {
 
 const SETTINGS_STORAGE_KEY = 'local:vtop_settings_v1';
 const TIMETABLE_STORAGE_KEY = 'local:vtop_timetable_v1';
+const TIMETABLES_BY_SEM_STORAGE_KEY = 'local:vtop_timetables_by_sem_v1';
 const GRADE_SUMMARY_STORAGE_KEY = 'local:vtop_grade_summary_v1';
 
 const MIRROR_DARK_KEY = 'vtop_helper_dark';
@@ -29,6 +30,13 @@ const timetableItem = storage.defineItem<CachedTimetable | null>(TIMETABLE_STORA
   fallback: null,
 });
 
+const timetablesBySemItem = storage.defineItem<Record<string, CachedTimetable>>(
+  TIMETABLES_BY_SEM_STORAGE_KEY,
+  {
+    fallback: {},
+  },
+);
+
 const gradeSummaryItem = storage.defineItem<CachedGradeSummary | null>(
   GRADE_SUMMARY_STORAGE_KEY,
   {
@@ -37,6 +45,7 @@ const gradeSummaryItem = storage.defineItem<CachedGradeSummary | null>(
 );
 
 let settingsWriteQueue: Promise<ExtensionSettings> = Promise.resolve(DEFAULT_SETTINGS);
+let timetableWriteQueue: Promise<unknown> = Promise.resolve();
 
 function resolveLocalStorage(customStorage?: Storage): Storage | null {
   if (customStorage) {
@@ -142,16 +151,219 @@ export function watchSettings(
   });
 }
 
-/** Read cached parsed timetable from chrome.storage.local. */
-export async function getCachedTimetable(): Promise<CachedTimetable | null> {
+function normalizeSemesterCacheLabel(raw: string | null | undefined): string {
+  return (raw ?? '')
+    .replace(/\s*-\s*[A-Z]{2,5}\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+export function semesterCacheKey(
+  semesterId?: string | null,
+  semesterLabel?: string | null,
+): string | null {
+  const id = (semesterId ?? '').trim().toUpperCase();
+  if (id) {
+    return `id:${id}`;
+  }
+  const label = normalizeSemesterCacheLabel(semesterLabel);
+  return label ? `label:${label}` : null;
+}
+
+interface AcademicTermInfo {
+  startYear: number;
+  termOrder: number;
+  kind: 'FALL' | 'WINTER' | 'SUMMER';
+}
+
+function parseAcademicTermInfo(
+  semesterLabel: string | null | undefined,
+): AcademicTermInfo | null {
+  const normalized = normalizeSemesterCacheLabel(semesterLabel);
+  if (!normalized) {
+    return null;
+  }
+  const yearMatch = /\b(20\d{2})\b/.exec(normalized);
+  if (!yearMatch) {
+    return null;
+  }
+  const startYear = Number(yearMatch[1]);
+  if (/\bfall\b/.test(normalized)) {
+    return { startYear, termOrder: 0, kind: 'FALL' };
+  }
+  if (/\bwinter\b/.test(normalized)) {
+    return { startYear, termOrder: 1, kind: 'WINTER' };
+  }
+  if (/\bsummer\b/.test(normalized)) {
+    return { startYear, termOrder: 2, kind: 'SUMMER' };
+  }
+  return null;
+}
+
+export function isCalendarActiveSemester(
+  semesterLabel: string | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  const term = parseAcademicTermInfo(semesterLabel);
+  if (!term) {
+    return false;
+  }
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  if (term.kind === 'FALL') {
+    return y === term.startYear && m >= 6;
+  }
+  if (term.kind === 'WINTER') {
+    return y === term.startYear + 1 && m <= 4;
+  }
+  return y === term.startYear + 1 && m >= 4 && m <= 6;
+}
+
+function sameCachedSemester(a: CachedTimetable, b: CachedTimetable): boolean {
+  const idA = a.activeSemesterId?.trim().toUpperCase();
+  const idB = b.activeSemesterId?.trim().toUpperCase();
+  if (idA && idB) {
+    return idA === idB;
+  }
+  const labelA = normalizeSemesterCacheLabel(a.semesterLabel);
+  const labelB = normalizeSemesterCacheLabel(b.semesterLabel);
+  return labelA !== '' && labelA === labelB;
+}
+
+export function shouldPromoteToActiveLive(
+  incoming: CachedTimetable,
+  existingActive: CachedTimetable | null,
+  now: Date = new Date(),
+): boolean {
+  if (!existingActive || existingActive.slots.length === 0) {
+    return incoming.slots.length > 0 || existingActive === null;
+  }
+  if (sameCachedSemester(incoming, existingActive)) {
+    return true;
+  }
+  if (incoming.slots.length === 0) {
+    return false;
+  }
+  const incomingIsCurrent = isCalendarActiveSemester(incoming.semesterLabel, now);
+  const existingIsCurrent = isCalendarActiveSemester(existingActive.semesterLabel, now);
+  if (incomingIsCurrent !== existingIsCurrent) {
+    return incomingIsCurrent;
+  }
+  const incomingTerm = parseAcademicTermInfo(incoming.semesterLabel);
+  const existingTerm = parseAcademicTermInfo(existingActive.semesterLabel);
+  if (incomingTerm && existingTerm) {
+    const inScore = incomingTerm.startYear * 10 + incomingTerm.termOrder;
+    const exScore = existingTerm.startYear * 10 + existingTerm.termOrder;
+    return inScore > exScore;
+  }
+  return true;
+}
+
+/** Read cached active/live timetable from chrome.storage.local. */
+export async function getActiveLiveTimetable(): Promise<CachedTimetable | null> {
   return timetableItem.getValue();
 }
 
-/** Persist parsed timetable data to chrome.storage.local. */
-export async function setCachedTimetable(
+/** Alias reading the protected active/live timetable from chrome.storage.local. */
+export async function getCachedTimetable(): Promise<CachedTimetable | null> {
+  return getActiveLiveTimetable();
+}
+
+/** Read all cached timetables keyed by normalized semester key. */
+export async function getCachedTimetableMap(): Promise<Record<string, CachedTimetable>> {
+  return (await timetablesBySemItem.getValue()) ?? {};
+}
+
+/** Look up a previously cached timetable by semester ID or normalized semester label. */
+export async function getCachedTimetableForSemester(
+  semesterIdOrLabel: string,
+): Promise<CachedTimetable | null> {
+  const map = await getCachedTimetableMap();
+  const byIdKey = `id:${semesterIdOrLabel.trim().toUpperCase()}`;
+  if (map[byIdKey]) {
+    return map[byIdKey];
+  }
+  const targetNorm = normalizeSemesterCacheLabel(semesterIdOrLabel);
+  const byLabelKey = targetNorm ? `label:${targetNorm}` : '';
+  if (byLabelKey && map[byLabelKey]) {
+    return map[byLabelKey];
+  }
+  for (const entry of Object.values(map)) {
+    if (
+      entry.activeSemesterId?.trim().toUpperCase() ===
+        semesterIdOrLabel.trim().toUpperCase() ||
+      (targetNorm !== '' &&
+        normalizeSemesterCacheLabel(entry.semesterLabel) === targetNorm)
+    ) {
+      return entry;
+    }
+  }
+  return null;
+}
+
+/**
+ * Store a parsed timetable under its semester key while preserving the active/live
+ * schedule for NOW/NEXT class unless this view matches or advances the current term.
+ */
+export function upsertCachedTimetable(
+  timetable: CachedTimetable,
+  options?: { forceActive?: boolean; now?: Date },
+): Promise<CachedTimetable> {
+  const nextWrite = timetableWriteQueue
+    .catch(() => undefined)
+    .then(async () => {
+      const key = semesterCacheKey(
+        timetable.activeSemesterId,
+        timetable.semesterLabel,
+      );
+      if (key) {
+        const existingMap = await getCachedTimetableMap();
+        await timetablesBySemItem.setValue({
+          ...existingMap,
+          [key]: timetable,
+        });
+      }
+
+      const currentLive = await getActiveLiveTimetable();
+      if (
+        options?.forceActive ||
+        shouldPromoteToActiveLive(timetable, currentLive, options?.now)
+      ) {
+        await timetableItem.setValue(timetable);
+        return timetable;
+      }
+      return currentLive ?? timetable;
+    });
+
+  timetableWriteQueue = nextWrite;
+  return nextWrite;
+}
+
+/** Watch updates to the active/live timetable cache. */
+export function watchActiveLiveTimetable(
+  callback: (timetable: CachedTimetable | null) => void,
+): () => void {
+  return timetableItem.watch((next) => {
+    callback(next ?? null);
+  });
+}
+
+/** Persist or clear cached timetable data cleanly in chrome.storage.local. */
+export function setCachedTimetable(
   timetable: CachedTimetable | null,
 ): Promise<void> {
-  await timetableItem.setValue(timetable);
+  if (timetable === null) {
+    const clearWrite = timetableWriteQueue
+      .catch(() => undefined)
+      .then(async () => {
+        await timetableItem.setValue(null);
+        await timetablesBySemItem.setValue({});
+      });
+    timetableWriteQueue = clearWrite;
+    return clearWrite;
+  }
+  return upsertCachedTimetable(timetable, { forceActive: true }).then(() => {});
 }
 
 /** Read cached parsed CGPA & completed credits from chrome.storage.local. */

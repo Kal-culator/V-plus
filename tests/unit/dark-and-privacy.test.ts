@@ -268,6 +268,14 @@ describe('dark mode foundation', () => {
       syncSidePanelClearance(document);
       expect(coreContainer.style.getPropertyValue('padding-left')).toBe('');
       expect(coreContainer.hasAttribute('data-vtop-helper-clearance')).toBe(false);
+
+      // Even if #core-container's box edge is 56px, if an inner #b5-pagewrapper / .dataTables_wrapper starts at 20px (e.g. negative margin under #sidePanel), syncSidePanelClearance clears it too
+      const pageWrapper = document.querySelector('#b5-pagewrapper') as HTMLElement;
+      pageWrapper.getBoundingClientRect = () =>
+        ({ left: 20, right: 1200, width: 1180, height: 500, top: 60, bottom: 560, x: 20, y: 60, toJSON: () => ({}) }) as DOMRect;
+      syncSidePanelClearance(document);
+      expect(pageWrapper.style.getPropertyValue('padding-left')).toBe('36px');
+      expect(pageWrapper.getAttribute('data-vtop-helper-clearance')).toBe('36');
     } finally {
       document.head.innerHTML = '';
       document.body.innerHTML = '';
@@ -632,6 +640,180 @@ describe('privacy mode foundation', () => {
       router.stop();
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it('enforces Light Mode parity on Outing pages (no forced dark when OFF), tags data-vh-weekend-table cleanly without empty form card, and styles login reCAPTCHA/addons/autofill', async () => {
+    vi.useFakeTimers();
+    try {
+      document.head.innerHTML = '';
+      document.body.innerHTML = `
+        <form id="logoutForm1" action="/vtop/logout"></form>
+        <div id="core-container">
+          <div id="b5-pagewrapper">
+            <h3>Weekend Outing Request</h3>
+            <form id="emptyFosteredForm" action="/vtop/weekend"></form>
+            <form id="weekendOutingForm">
+              <table id="weekendTable">
+                <tbody>
+                  <tr>
+                    <td>Choose place of visit*</td>
+                    <td><select name="place"><option>Vijayawada</option></select></td>
+                  </tr>
+                  <tr>
+                    <td>Date*</td>
+                    <td><br /><input type="date" name="date" /></td>
+                  </tr>
+                  <tr>
+                    <td>Choose Time:*</td>
+                    <td><input type="text" name="time" value="10:00 AM" /></td>
+                  </tr>
+                  <tr>
+                    <td></td>
+                    <td><button type="submit">SUBMIT</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </form>
+            <div class="ls-wrap">
+              <div class="ls-grid"></div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      let routeCalls = 0;
+      const router = startVtopRouter({
+        doc: document,
+        adapter: vitapAdapter,
+        debounceMs: 30,
+        onRouteChange: () => {
+          routeCalls += 1;
+          applyDarkMode(document, false);
+        },
+      });
+
+      expect(routeCalls).toBe(1);
+      applyDarkMode(document, false);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(routeCalls).toBe(1);
+
+      expect(document.documentElement.dataset.vtopDark).toBeUndefined();
+      const emptyForm = document.querySelector('#emptyFosteredForm') as HTMLElement;
+      const weekendForm = document.querySelector('#weekendOutingForm') as HTMLElement;
+      const weekendTable = document.querySelector('#weekendTable') as HTMLElement;
+      const logoutForm = document.querySelector('#logoutForm1') as HTMLElement;
+      const pageWrapper = document.querySelector('#b5-pagewrapper') as HTMLElement;
+      const coreContainer = document.querySelector('#core-container') as HTMLElement;
+
+      expect(emptyForm.getAttribute('data-vh-weekend-table')).toBeNull();
+      expect(emptyForm.getAttribute('data-vh-weekend-shell')).toBe('true');
+      expect(weekendForm.getAttribute('data-vh-weekend-shell')).toBe('true');
+      expect(weekendTable.getAttribute('data-vh-weekend-table')).toBe('true');
+      expect(logoutForm.getAttribute('data-vh-weekend-table')).toBeNull();
+      expect(pageWrapper.getAttribute('data-vh-outing-surface')).toBe('true');
+      expect(coreContainer.getAttribute('data-vh-outing-surface')).toBe('true');
+
+      const darkStyleCss =
+        document.querySelector('style[data-vtop-helper-style="dark"]')?.textContent ?? '';
+      // Light mode defaults come first for Outing & Weekend Outing table card; empty/shell forms get zero card styling
+      expect(darkStyleCss).toContain('#f8fafc');
+      expect(darkStyleCss).toContain('#0f172a');
+      expect(darkStyleCss).toContain('[data-vh-weekend-shell="true"]');
+      expect(darkStyleCss).toContain('[data-vh-weekend-table="true"]');
+      expect(darkStyleCss).toContain('[data-vh-weekend-table="true"] td br');
+      expect(darkStyleCss).toContain('html[data-vtop-dark="true"] .ls-wrap');
+      expect(darkStyleCss).toContain('html[data-vtop-dark="true"] [data-vh-outing-surface="true"]');
+      expect(darkStyleCss).toContain('html[data-vtop-dark="true"] body #core-container table[data-vh-weekend-table="true"]');
+      expect(darkStyleCss).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
+      expect(darkStyleCss).toContain('max-width: 780px');
+
+      // Enabling Dark Mode must NOT stamp data-vtop-dark-surface="cell" on <td> inside Weekend Outing table
+      const weekendTd = weekendTable.querySelector('td') as HTMLElement;
+      weekendTd.style.backgroundColor = 'rgb(240, 240, 240)';
+      applyDarkMode(document, true);
+      expect(weekendTd.getAttribute('data-vtop-dark-surface')).toBeNull();
+
+      // Login page Dark Mode: separate :-webkit-autofill and :autofill rule blocks, zero :-moz-autofill
+      expect(darkStyleCss).toContain('.input-group-text');
+      expect(darkStyleCss).toContain('.input-group-addon');
+      expect(darkStyleCss).not.toContain(':-moz-autofill');
+      expect(darkStyleCss).toMatch(
+        /html\[data-vtop-dark="true"\] input:-webkit-autofill[^{]*\{[^}]*box-shadow:\s*0 0 0 1000px #0f172a inset !important;[^}]*background-color:\s*#0f172a !important;[^}]*background-image:\s*none !important;[^}]*-webkit-text-fill-color:\s*#f1f5f9 !important;[^}]*color:\s*#f1f5f9 !important;[^}]*caret-color:\s*#f1f5f9 !important;[^}]*transition:\s*background-color 99999s ease-in-out 0s;/,
+      );
+      expect(darkStyleCss).toMatch(
+        /html\[data-vtop-dark="true"\] input:autofill[^{]*\{[^}]*box-shadow:\s*0 0 0 1000px #0f172a inset !important;[^}]*background-color:\s*#0f172a !important;[^}]*background-image:\s*none !important;[^}]*-webkit-text-fill-color:\s*#f1f5f9 !important;[^}]*color:\s*#f1f5f9 !important;[^}]*caret-color:\s*#f1f5f9 !important;[^}]*transition:\s*background-color 99999s ease-in-out 0s;/,
+      );
+
+      // Login page CAPTCHA: .g-recaptcha, .grecaptcha-badge & iframe reCAPTCHA containment scoped strictly to reCAPTCHA, #captchaBlock img protected
+      expect(darkStyleCss).toContain('.card:has(.g-recaptcha)');
+      expect(darkStyleCss).toContain('.card:has(iframe[src*="recaptcha" i])');
+      expect(darkStyleCss).toContain('.card-body:has(.g-recaptcha)');
+      expect(darkStyleCss).toContain('.g-recaptcha');
+      expect(darkStyleCss).toContain('.grecaptcha-badge');
+      expect(darkStyleCss).toContain('iframe[src*="recaptcha" i]');
+      expect(darkStyleCss).toContain('iframe[title*="recaptcha" i]');
+      expect(darkStyleCss).toContain('[data-vh-hidden-recaptcha="true"]');
+      expect(darkStyleCss).toContain('visibility: hidden !important;');
+      expect(darkStyleCss).toContain('width: min(304px, 100%) !important;');
+      expect(darkStyleCss).toContain('container-type: inline-size;');
+      expect(darkStyleCss).toContain('@container (max-width: 310px)');
+      expect(darkStyleCss).not.toMatch(/#captchaBlock,\s*\.g-recaptcha/);
+      expect(darkStyleCss).toContain('#captchaBlock img');
+      expect(darkStyleCss).toContain('img[alt*="captcha" i]');
+      expect(darkStyleCss).toContain('img[src^="data:image"]');
+      expect(darkStyleCss).toContain('.form-control:not(img)');
+      expect(darkStyleCss).toContain('display: inline-block !important;');
+      expect(darkStyleCss).toContain('background: transparent !important;');
+
+      // Sanitizer leaves #captchaBlock and its <img> untouched in Dark Mode
+      const captchaBlock = document.createElement('div');
+      captchaBlock.id = 'captchaBlock';
+      captchaBlock.style.backgroundColor = 'rgb(255, 255, 255)';
+      const captchaImg = document.createElement('img');
+      captchaImg.className = 'form-control img-fluid bg-light';
+      captchaImg.alt = 'vtopCaptcha';
+      captchaImg.src = 'data:image/png;base64,AAA';
+      captchaBlock.appendChild(captchaImg);
+      pageWrapper.appendChild(captchaBlock);
+      applyDarkMode(document, true);
+      expect(captchaBlock.getAttribute('data-vtop-dark-surface')).toBeNull();
+      expect(captchaImg.getAttribute('data-vtop-dark-surface')).toBeNull();
+      captchaBlock.remove();
+
+      // Registered Courses table (.tt-table) uncramping styles work in BOTH Light & Dark modes,
+      // align every th & td column dead-straight, and use clean dot typography instead of boxy status pills
+      expect(darkStyleCss).toContain('table.tt-table');
+      expect(darkStyleCss).toContain('padding: 12px 14px');
+      expect(darkStyleCss).toContain('min-width: 240px');
+      expect(darkStyleCss).toContain('min-width: 190px');
+      expect(darkStyleCss).toContain('white-space: nowrap');
+      expect(darkStyleCss).toContain('table.tt-table :is(th, td):last-child');
+      expect(darkStyleCss).toContain('table.tt-table td:last-child > :is(span, font)::before');
+      expect(darkStyleCss).toContain('#16a34a');
+      expect(darkStyleCss).toContain('#dc2626');
+      expect(darkStyleCss).toContain('#34d399');
+      expect(darkStyleCss).not.toContain('td:last-child > :is(span, font) {\n  display: inline-block !important;\n  padding: 3px 10px');
+
+      // Navigating away / replacing table content strips outing tags cleanly
+      weekendTable.textContent = 'Regular Table';
+      applyDarkMode(document, false);
+      expect(weekendTable.getAttribute('data-vh-weekend-table')).toBeNull();
+      expect(weekendForm.getAttribute('data-vh-weekend-shell')).toBeNull();
+      expect(emptyForm.getAttribute('data-vh-weekend-shell')).toBeNull();
+
+      pageWrapper.innerHTML = '<div>Regular Page</div>';
+      applyDarkMode(document, false);
+      expect(pageWrapper.getAttribute('data-vh-outing-surface')).toBeNull();
+      expect(coreContainer.getAttribute('data-vh-outing-surface')).toBeNull();
+      expect(document.querySelector('[data-vh-weekend-table]')).toBeNull();
+
+      router.stop();
+    } finally {
+      vi.useRealTimers();
+      delete document.documentElement.dataset.vtopDark;
+      document.head.innerHTML = '';
+      document.body.innerHTML = '';
     }
   });
 });
