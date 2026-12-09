@@ -150,6 +150,148 @@ html[data-vtop-dark="true"] #expandedSideBar {
   border-right: 1px solid rgba(148, 163, 184, 0.14) !important;
 }
 
+/* Navbar container alignment parity across Light & Dark modes (never shrink-wrap after VTOP scripts) */
+nav#vtopHeader#vtopHeader,
+#vtopHeader {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  flex-wrap: nowrap !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+nav#vtopHeader#vtopHeader.fixed-top {
+  left: 0 !important;
+  right: 0 !important;
+}
+
+nav#vtopHeader#vtopHeader > div,
+nav#vtopHeader#vtopHeader > .container-fluid,
+nav#vtopHeader#vtopHeader .container-fluid,
+#vtopHeader > div,
+#vtopHeader > .container-fluid,
+#vtopHeader .container-fluid {
+  display: flex !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  box-sizing: border-box !important;
+}
+
+nav#vtopHeader#vtopHeader > .container-fluid > :is(.navbar-brand, .navbar-text, button, a) {
+  flex: 0 0 auto !important;
+}
+
+nav#vtopHeader#vtopHeader > div > :has(#vtopHeaderBarControl),
+nav#vtopHeader#vtopHeader > .container-fluid > :has(#vtopHeaderBarControl),
+nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl,
+nav#vtopHeader#vtopHeader .navbar-collapse#vtopHeaderBarControl#vtopHeaderBarControl,
+#vtopHeader #vtopHeaderBarControl,
+#vtopHeader .navbar-collapse#vtopHeaderBarControl {
+  display: flex !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  box-sizing: border-box !important;
+}
+
+nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl > #vh-next-class:not(.show),
+#vtopHeader #vtopHeaderBarControl > #vh-next-class:not(.show),
+#vh-next-class:not(.show) {
+  display: none !important;
+  margin-left: 0 !important;
+}
+
+nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl > vtop-helper-nav-actions,
+#vtopHeader #vtopHeaderBarControl > vtop-helper-nav-actions {
+  margin-left: auto !important;
+  margin-right: 4px !important;
+}
+
+@media (min-width: 992px) {
+  nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl > #vh-next-class.show,
+  #vtopHeader #vtopHeaderBarControl > #vh-next-class.show {
+    margin-left: auto !important;
+    margin-right: 10px !important;
+  }
+
+  nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl > #vh-next-class.show ~ vtop-helper-nav-actions,
+  #vtopHeader #vtopHeaderBarControl > #vh-next-class.show ~ vtop-helper-nav-actions {
+    margin-left: 0 !important;
+  }
+}
+
+/* Collapsed sidebar flyout positioning & opaque surface across Light and Dark modes */
+#sidePanel,
+#sidePanel .btn-toolbar,
+#sidePanel .btn-group-vertical,
+#sidePanel .btn-group.dropend {
+  overflow: visible !important;
+}
+
+#sidePanel#sidePanel .SideBarMenuDropDown,
+#sidePanel#sidePanel .btn-group.dropend > .dropdown-menu {
+  position: absolute !important;
+  margin-left: 10px !important;
+  margin-top: 0 !important;
+  padding: 8px !important;
+  min-width: 220px !important;
+  border-radius: 12px !important;
+  z-index: 1090 !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16) !important;
+}
+
+#sidePanel#sidePanel .SideBarMenuDropDown:not([data-popper-placement]),
+#sidePanel#sidePanel .btn-group.dropend > .dropdown-menu:not([data-popper-placement]) {
+  top: 0 !important;
+  left: calc(100% + 10px) !important;
+  right: auto !important;
+  bottom: auto !important;
+  margin-left: 0 !important;
+}
+
+#sidePanel .SideBarMenuDropDown .menuHeaderColor {
+  padding: 8px 12px !important;
+  margin-bottom: 4px !important;
+  border-radius: 8px !important;
+  text-align: left !important;
+}
+
+html[data-vtop-dark="true"] #sidePanel#sidePanel .SideBarMenuDropDown,
+html[data-vtop-dark="true"] #sidePanel#sidePanel .btn-group.dropend > .dropdown-menu {
+  background-color: #0f172a !important;
+  background-image: none !important;
+  border: 1px solid rgba(148, 163, 184, 0.24) !important;
+  color: #f1f5f9 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.68) !important;
+}
+
+html[data-vtop-dark="true"] #sidePanel#sidePanel .SideBarMenuDropDown .menuHeaderColor {
+  background-color: rgba(148, 163, 184, 0.1) !important;
+  color: #f8fafc !important;
+}
+
 html[data-vtop-dark="true"] .SideBarMenuDropDown,
 html[data-vtop-dark="true"] .dropdown-menu,
 html[data-vtop-dark="true"] .list-group {

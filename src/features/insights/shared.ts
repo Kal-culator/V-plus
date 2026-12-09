@@ -101,20 +101,33 @@ html:not([data-vtop-privacy="true"]) #vh-marks-card .vh-marks-eye { display: non
 
 #vtopHeader #vtopHeaderBarControl > #vh-next-class,
 #vh-next-class {
-  position: relative; flex: 0 1 250px; min-width: 0; max-width: 250px; margin: 0 10px 0 auto;
+  position: relative; flex: 0 1 auto; min-width: 0; max-width: clamp(150px, 24vw, 300px); margin: 0 10px 0 auto;
   z-index: 1; display: none; align-items: center; gap: 7px; padding: 4px 11px 4px 9px;
   border-radius: 999px; font-size: 11.5px; font-weight: 600; cursor: pointer; color: #f1f5f9;
-  font-family: inherit; white-space: nowrap; overflow: hidden;
+  font-family: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   border: 1px solid rgba(148, 163, 184, 0.22);
   background: rgba(148, 163, 184, 0.12);
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
 }
+#vtopHeader #vtopHeaderBarControl > #vh-next-class:not(.show),
+#vh-next-class:not(.show) {
+  display: none !important;
+  margin-left: 0 !important;
+}
 #vtopHeader #vtopHeaderBarControl > #vh-next-class.show,
-#vh-next-class.show { display: inline-flex; }
+#vh-next-class.show {
+  display: inline-flex !important;
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  max-width: clamp(150px, 24vw, 300px) !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
 #vh-next-class .vh-nc-dot { --c: #f4ae42; flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
 #vh-next-class.live .vh-nc-dot { --c: #34d399; animation: vh-pulse 1.6s ease-out infinite; }
 #vh-next-class .vh-nc-tag { color: #cbd5e1; font-size: 10.5px; letter-spacing: 0.04em; text-transform: uppercase; flex: 0 0 auto; }
-#vh-next-class .vh-nc-main { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#vh-next-class .vh-nc-main { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 #vh-next-class .vh-nc-when { color: #5eead4; white-space: nowrap; font-variant-numeric: tabular-nums; flex: 0 0 auto; }
 html:not([data-vtop-dark="true"]) #vh-next-class {
   color: #ffffff;
@@ -126,14 +139,22 @@ html:not([data-vtop-dark="true"]) #vh-next-class .vh-nc-tag { color: rgba(255, 2
 html:not([data-vtop-dark="true"]) #vh-next-class .vh-nc-when { color: #e0f2fe; }
 @keyframes vh-pulse { 0% { box-shadow: 0 0 0 0 rgba(95, 197, 138, 0.6); } 100% { box-shadow: 0 0 0 9px rgba(95, 197, 138, 0); } }
 @media (max-width: 991px) {
+  nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl > #vh-next-class.show,
   #vtopHeader #vtopHeaderBarControl > #vh-next-class.show,
-  #vh-next-class.show { display: none !important; }
+  #vh-next-class.show {
+    display: none !important;
+    margin-left: 0 !important;
+  }
 }
 @media (prefers-reduced-motion: reduce) { #vh-next-class.live .vh-nc-dot { animation: none; } .vh-tile { transition: none; } }
 `;
 
 export function ensureStyle(doc: Document = document): void {
-  if (doc.getElementById(STYLE_ID)) {
+  const existing = doc.getElementById(STYLE_ID);
+  if (existing) {
+    if (existing.textContent !== CSS) {
+      existing.textContent = CSS;
+    }
     return;
   }
   const style = doc.createElement('style');

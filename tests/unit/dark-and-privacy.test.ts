@@ -82,8 +82,11 @@ describe('dark mode foundation', () => {
     expect(css).toContain('--vh-text: #f1f5f9');
     expect(css).toContain('--vh-text-muted: #94a3b8');
 
-    // Frosted translucent glass #vtopHeader
+    // Frosted translucent glass #vtopHeader + high-specificity full-width flex chain
     expect(css).toContain('#vtopHeader');
+    expect(css).toContain('nav#vtopHeader#vtopHeader');
+    expect(css).toContain('nav#vtopHeader#vtopHeader > .container-fluid');
+    expect(css).toContain('nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl');
     expect(css).toContain('rgba(9, 13, 22, 0.78)');
     expect(css).toContain('backdrop-filter: blur(16px) saturate(160%)');
 
@@ -92,11 +95,15 @@ describe('dark mode foundation', () => {
     expect(css).toContain('html[data-vtop-dark="true"] body [data-vtop-dark-surface="cell"]');
     expect(css).toContain('html[data-vtop-dark="true"] body [data-vtop-dark-text="light"]');
 
-    // Sidebar glass rail, flyout menus, DataTables, and credits accent strip
+    // Sidebar glass rail, opaque positioned flyout menus (Light & Dark), DataTables, and credits accent strip
     expect(css).toContain('#sidePanel');
     expect(css).toContain('#expandedSideBar');
     expect(css).toContain('.SideBarMenuBtn');
     expect(css).toContain('.SideBarMenuDropDown');
+    expect(css).toContain('z-index: 1090 !important;');
+    expect(css).toContain('backdrop-filter: none !important;');
+    expect(css).toContain('background-color: #ffffff !important;');
+    expect(css).toContain('background-color: #0f172a !important;');
     expect(css).toContain('.dataTables_wrapper');
     expect(css).toContain('.paginate_button');
     expect(css).toContain('.tt-credits');

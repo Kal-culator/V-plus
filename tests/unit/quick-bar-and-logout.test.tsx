@@ -4,7 +4,7 @@ import { ContentScriptContext } from 'wxt/utils/content-script-context';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { vitapAdapter } from '../../src/adapters/vitap';
-import { getSettings } from '../../src/core/storage/client';
+import { getSettings, setCachedTimetable } from '../../src/core/storage/client';
 import {
   DEFAULT_SETTINGS,
   type ExtensionSettings,
@@ -279,6 +279,8 @@ describe('QuickBar and Logout Shadow DOM UI components', () => {
     const actionsShadowCss = actionsHost?.shadowRoot?.querySelector('style')?.textContent ?? '';
     expect(actionsShadowCss).toContain('margin-left: auto');
     expect(actionsShadowCss).not.toContain('margin-left: auto !important');
+    expect(actionsShadowCss).not.toContain('all:initial !important');
+    expect(actionsShadowCss).not.toContain('all: initial !important');
     expect(actionsShadowCss).toContain('border-radius: 999px');
 
     const logoutShadowCss = logoutHost?.shadowRoot?.querySelector('style')?.textContent ?? '';
@@ -575,6 +577,128 @@ describe('QuickBar and Logout Shadow DOM UI components', () => {
 
     palette.remove();
     document.getElementById('vh-palette-style')?.remove();
+    handle?.unmount();
+    ctx.notifyInvalidated();
+    document.body.innerHTML = '';
+  });
+
+  it('keeps #vtopHeaderBarControl full-width, pins vtop-helper-nav-actions right, and survives VTOP DOM mutations without wiping #vh-next-class', async () => {
+    const ttDoc = new DOMParser().parseFromString(timetableHtml, 'text/html');
+    const parsedTt = parseTimetable(ttDoc);
+    expect(parsedTt.ok).toBe(true);
+    if (!parsedTt.ok) return;
+
+    await setCachedTimetable({
+      ...parsedTt.data,
+      semesterLabel: 'Fall Semester 2026-27',
+      updatedAt: Date.now(),
+    });
+
+    const parsedShell = loadShellDoc();
+    document.body.innerHTML = parsedShell.body.innerHTML;
+
+    const ctx = new ContentScriptContext('test-quickbar-stability');
+    const mountedEventSpy = vi.fn();
+    document.addEventListener('vtop-helper:quickbar-mounted', mountedEventSpy);
+
+    const handle = await mountQuickBar(ctx, document, vitapAdapter, DEFAULT_SETTINGS, 'dashboard');
+    expect(mountedEventSpy).toHaveBeenCalled();
+
+    const lightNavCss =
+      document.querySelector('style[data-vtop-helper-style="quickbar-nav"]')?.textContent ?? '';
+    expect(lightNavCss).toContain('nav#vtopHeader#vtopHeader');
+    expect(lightNavCss).toContain('nav#vtopHeader#vtopHeader > .container-fluid');
+    expect(lightNavCss).toContain('nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl');
+    expect(lightNavCss).toContain('width: 100% !important;');
+    expect(lightNavCss).toContain('max-width: none !important;');
+    expect(lightNavCss).toContain('#vtopHeader > div');
+    expect(lightNavCss).toContain('#vtopHeader .container-fluid');
+    expect(lightNavCss).not.toMatch(/#vtopHeaderBarControl\s*\{[^}]*width:\s*auto\s*!important/);
+
+    // Simulate tight desktop geometry (>= 992px) where barControl reports smaller offsetWidth/rect (380px)
+    // and combined children approach #vtopHeader.clientWidth (1000px) with .vh-search-btn ("Search") rendered:
+    // syncNextClassPill MUST NOT strip .show via JS width math on desktop or set inline max-width,
+    // letting CSS flexbox size #vh-next-class.show naturally and keeping right controls flush right.
+    const prevInnerWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true });
+    const navEl = document.querySelector('#vtopHeader') as HTMLElement;
+    const brandEl = document.querySelector('#vtopHeader .navbar-brand') as HTMLElement;
+    const qbarHost = document.querySelector('vtop-helper-quick-bar') as HTMLElement;
+    const actionsHost = document.querySelector('vtop-helper-nav-actions') as HTMLElement;
+    const profileNav = document.querySelector('#vtopHeaderBarControl .navbar-nav.ms-auto') as HTMLElement;
+    const logoutHost = document.querySelector('vtop-helper-nav-logout') as HTMLElement;
+    const barControl = document.querySelector('#vtopHeaderBarControl') as HTMLElement;
+
+    expect(qbarHost.shadowRoot?.querySelector('.vh-search-btn .vh-search-label')?.textContent).toBe('Search');
+    Object.defineProperty(navEl, 'clientWidth', { value: 1000, configurable: true });
+    Object.defineProperty(barControl, 'offsetWidth', { value: 380, configurable: true });
+    Object.defineProperty(barControl, 'getBoundingClientRect', {
+      value: () => ({ width: 380, height: 50, top: 0, left: 220, right: 600, bottom: 50 }),
+      configurable: true,
+    });
+    const mockWidth = (el: Element | null, w: number) => {
+      if (!el) return;
+      Object.defineProperty(el, 'getBoundingClientRect', {
+        value: () => ({ width: w, height: 36, top: 0, left: 0, right: w, bottom: 36 }),
+        configurable: true,
+      });
+    };
+    mockWidth(brandEl, 170);
+    mockWidth(qbarHost, 420);
+    mockWidth(actionsHost, 68);
+    mockWidth(profileNav, 260);
+    mockWidth(logoutHost, 34);
+
+    // Mount NEXT chip on a Tuesday class time (09:15)
+    await syncNextClassPill(document, new Date(2026, 11, 8, 9, 15, 0));
+    const pill = document.querySelector('#vh-next-class') as HTMLElement;
+    expect(pill).not.toBeNull();
+    expect(pill.classList.contains('show')).toBe(true);
+    expect(pill.style.maxWidth).toBe('');
+    expect(pill.parentElement).toBe(barControl);
+    expect(pill.nextElementSibling).toBe(actionsHost);
+
+    const insightsCss = document.querySelector('#vh-insights-style')?.textContent ?? '';
+    expect(insightsCss).toContain('display: inline-flex !important;');
+    expect(insightsCss).toContain('flex: 0 1 auto !important;');
+    expect(insightsCss).toContain('max-width: clamp(150px, 24vw, 300px) !important;');
+
+    // QuickBar Preact re-renders (e.g., activePage / settings update) never detach or hide #vh-next-class
+    handle?.update(
+      {
+        ...DEFAULT_SETTINGS,
+        features: { ...DEFAULT_SETTINGS.features, darkMode: false },
+      },
+      'marks',
+    );
+    expect(pill.isConnected).toBe(true);
+    expect(pill.classList.contains('show')).toBe(true);
+    expect(pill.parentElement).toBe(barControl);
+
+    // Simulate VTOP jQuery/AJAX Spotlight mutating navbar DOM (e.g. re-inserting #quickLinks or moving nodes)
+    const strayBadge = document.createElement('strong');
+    strayBadge.className = 'mx-auto fw-bold text-light bg-danger';
+    barControl.insertBefore(strayBadge, actionsHost);
+    // Detach or misplace #vh-next-class like a DOM re-order would
+    barControl.appendChild(pill);
+    await syncNextClassPill(document, new Date(2026, 11, 8, 9, 15, 0));
+
+    expect(pill.classList.contains('show')).toBe(true);
+    expect(pill.nextElementSibling).toBe(actionsHost);
+
+    Object.defineProperty(window, 'innerWidth', { value: prevInnerWidth, configurable: true });
+
+    // When hidden (e.g. empty slots / weekend with no classes), vtop-helper-nav-actions retains margin-left: auto
+    expect(lightNavCss).toMatch(
+      /vtop-helper-nav-actions\s*\{[^}]*margin-left:\s*auto\s*!important;/,
+    );
+    expect(lightNavCss).toMatch(
+      /#vh-next-class:not\(\.show\)[^{]*\{[^}]*display:\s*none\s*!important;/,
+    );
+
+    document.removeEventListener('vtop-helper:quickbar-mounted', mountedEventSpy);
+    pill.remove();
+    document.querySelector('#vh-insights-style')?.remove();
     handle?.unmount();
     ctx.notifyInvalidated();
     document.body.innerHTML = '';

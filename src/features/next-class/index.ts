@@ -108,7 +108,12 @@ let unwatchLiveTimetable: (() => void) | null = null;
 
 async function reload(): Promise<void> {
   try {
-    slots = slotsOf(await getActiveLiveTimetable());
+    const cached = await getActiveLiveTimetable();
+    if (cached !== null) {
+      slots = slotsOf(cached);
+    } else {
+      slots = [];
+    }
   } catch {
     /* ignore */
   }
@@ -133,26 +138,8 @@ function mountPillInHeader(doc: Document, el: HTMLElement): boolean {
   return true;
 }
 
-function availablePillWidth(barControl: Element, el: HTMLElement): number | null {
-  const barRect = barControl.getBoundingClientRect();
-  if (barRect.width <= 0) {
-    return null;
-  }
-  let occupiedWidth = 0;
-  for (const child of barControl.children) {
-    if (child === el || child.id === 'quickLinks') {
-      continue;
-    }
-    const style = barControl.ownerDocument.defaultView?.getComputedStyle(child);
-    if (style?.display === 'none') {
-      continue;
-    }
-    occupiedWidth += child.getBoundingClientRect().width;
-  }
-  return Math.floor(barRect.width - occupiedWidth - 20);
-}
-
 function ensurePill(doc: Document): HTMLElement {
+  ensureStyle(doc);
   if (pill && pill.ownerDocument === doc && pill.isConnected) {
     mountPillInHeader(doc, pill);
     return pill;
@@ -163,7 +150,6 @@ function ensurePill(doc: Document): HTMLElement {
     mountPillInHeader(doc, pill);
     return pill;
   }
-  ensureStyle(doc);
   const btn = doc.createElement('button');
   btn.type = 'button';
   btn.id = 'vh-next-class';
@@ -193,20 +179,15 @@ function update(doc = document, now = new Date()): void {
     }
     return;
   }
-  const el = ensurePill(doc);
-  const barControl = doc.querySelector('#vtopHeaderBarControl');
-  if (barControl) {
-    const budget = availablePillWidth(barControl, el);
-    if (budget !== null) {
-      if (budget < 150) {
-        el.classList.remove('show', 'live');
-        return;
-      }
-      el.style.maxWidth = `${Math.min(250, budget)}px`;
-    } else {
-      el.style.removeProperty('max-width');
-    }
+  const winWidth = doc.defaultView?.innerWidth ?? 0;
+  if (winWidth > 0 && winWidth < 992) {
+    pill?.classList.remove('show', 'live');
+    return;
   }
+
+  const el = ensurePill(doc);
+  // Let CSS flexbox handle pill sizing via clamp() and ellipsis instead of JS width math
+  el.style.removeProperty('max-width');
 
   const s = state.p.s;
   const place = s.venue || s.slot || '';
@@ -261,6 +242,46 @@ function start(): void {
   });
   window.addEventListener('resize', () => update(document, new Date()));
   document.addEventListener('vtop-helper:quickbar-mounted', () => update(document, new Date()));
+
+  let headerObserverTimer: number | undefined;
+  const headerObserver =
+    typeof MutationObserver !== 'undefined'
+      ? new MutationObserver((records) => {
+          const relevant = records.some((r) => {
+            const el = r.target instanceof Element ? r.target : r.target.parentElement;
+            if (!el) return false;
+            if (el.id === 'vh-next-class' || el.closest('#vh-next-class')) {
+              return false;
+            }
+            return (
+              el.closest('#vtopHeader') !== null ||
+              [...r.addedNodes, ...r.removedNodes].some(
+                (n) =>
+                  n instanceof Element &&
+                  (n.id === 'vtopHeader' ||
+                    n.id === 'vtopHeaderBarControl' ||
+                    n.id === 'vh-next-class' ||
+                    n.closest('#vtopHeader') !== null),
+              )
+            );
+          });
+          if (!relevant) {
+            return;
+          }
+          window.clearTimeout(headerObserverTimer);
+          headerObserverTimer = window.setTimeout(() => {
+            if (slots.length === 0) {
+              void reload().then(() => update(document, new Date()));
+            } else {
+              update(document, new Date());
+            }
+          }, 50);
+        })
+      : null;
+
+  if (headerObserver && document.body) {
+    headerObserver.observe(document.body, { childList: true, subtree: true });
+  }
 }
 
 if (document.readyState === 'loading') {

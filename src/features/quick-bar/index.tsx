@@ -20,22 +20,51 @@ const QUICKBAR_LIGHT_DOM_STYLE_VAL = 'quickbar-nav';
 const QUICKLINKS_REPLACED_ATTR = 'data-vtop-helper-replaced';
 
 const QUICKBAR_LIGHT_CSS = `
+nav#vtopHeader#vtopHeader,
 #vtopHeader {
-  max-width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  flex-wrap: nowrap !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
   box-sizing: border-box !important;
 }
 
-#vtopHeader > .container-fluid {
+nav#vtopHeader#vtopHeader.fixed-top {
+  left: 0 !important;
+  right: 0 !important;
+}
+
+nav#vtopHeader#vtopHeader > div,
+nav#vtopHeader#vtopHeader > .container-fluid,
+nav#vtopHeader#vtopHeader .container-fluid,
+#vtopHeader > div,
+#vtopHeader > .container-fluid,
+#vtopHeader .container-fluid {
   display: flex !important;
   justify-content: flex-start !important;
   align-items: center !important;
   flex-wrap: nowrap !important;
+  flex: 1 1 auto !important;
   gap: 6px !important;
   width: 100% !important;
-  max-width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
   box-sizing: border-box !important;
 }
 
+nav#vtopHeader#vtopHeader > .container-fluid > :is(.navbar-brand, .navbar-text, button, a) {
+  flex: 0 0 auto !important;
+}
+
+nav#vtopHeader#vtopHeader > div > :has(#vtopHeaderBarControl),
+nav#vtopHeader#vtopHeader > .container-fluid > :has(#vtopHeaderBarControl),
+nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl,
+nav#vtopHeader#vtopHeader .navbar-collapse#vtopHeaderBarControl#vtopHeaderBarControl,
 #vtopHeader #vtopHeaderBarControl,
 #vtopHeaderBarControl {
   display: flex !important;
@@ -43,10 +72,9 @@ const QUICKBAR_LIGHT_CSS = `
   align-items: center !important;
   flex-wrap: nowrap !important;
   flex: 1 1 auto !important;
-  flex-basis: auto !important;
   min-width: 0 !important;
-  max-width: 100% !important;
-  width: auto !important;
+  max-width: none !important;
+  width: 100% !important;
   gap: 6px !important;
   box-sizing: border-box !important;
 }
@@ -62,6 +90,7 @@ const QUICKBAR_LIGHT_CSS = `
   justify-content: flex-start !important;
 }
 
+nav#vtopHeader#vtopHeader > .container-fluid > .navbar-brand,
 #vtopHeader > .container-fluid > .navbar-brand {
   display: inline-flex !important;
   align-items: center !important;
@@ -70,6 +99,7 @@ const QUICKBAR_LIGHT_CSS = `
   margin-right: 6px !important;
 }
 
+nav#vtopHeader#vtopHeader > .container-fluid > .navbar-text,
 #vtopHeader > .container-fluid > .navbar-text {
   display: inline-flex !important;
   align-items: center !important;
@@ -84,21 +114,27 @@ const QUICKBAR_LIGHT_CSS = `
   line-height: 1 !important;
 }
 
+nav#vtopHeader#vtopHeader #quickLinks,
 #vtopHeader #quickLinks,
 #vtopHeaderBarControl #quickLinks,
 #vtopHeader .d-inline-block#quickLinks,
 #vtopHeader #quickLinks[${QUICKLINKS_REPLACED_ATTR}="true"],
+nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl > strong.mx-auto:empty,
 #vtopHeader #vtopHeaderBarControl > strong.mx-auto:empty,
 #vtopHeader #vtopHeaderBarControl > .mx-auto:empty {
   display: none !important;
   visibility: hidden !important;
 }
 
+nav#vtopHeader#vtopHeader > div > :is(.me-auto, .mx-auto),
+nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl > :not(vtop-helper-nav-actions):not(vtop-helper-nav-logout):not(.navbar-nav):not(vtop-helper-quick-bar):not(#vh-next-class),
+#vtopHeader > div > :is(.me-auto, .mx-auto),
 #vtopHeader #vtopHeaderBarControl > :not(vtop-helper-nav-actions):not(vtop-helper-nav-logout):not(.navbar-nav):not(vtop-helper-quick-bar):not(#vh-next-class) {
   margin-left: 0 !important;
   margin-right: 0 !important;
 }
 
+nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl > vtop-helper-quick-bar,
 #vtopHeader #vtopHeaderBarControl > vtop-helper-quick-bar,
 #vtopHeader vtop-helper-quick-bar,
 vtop-helper-quick-bar {
@@ -110,6 +146,14 @@ vtop-helper-quick-bar {
   margin: 0 0 0 4px !important;
 }
 
+nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl > #vh-next-class:not(.show),
+#vtopHeader #vtopHeaderBarControl > #vh-next-class:not(.show),
+#vh-next-class:not(.show) {
+  display: none !important;
+  margin-left: 0 !important;
+}
+
+nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl > vtop-helper-nav-actions,
 #vtopHeader #vtopHeaderBarControl > vtop-helper-nav-actions,
 #vtopHeader vtop-helper-nav-actions,
 vtop-helper-nav-actions {
@@ -123,21 +167,27 @@ vtop-helper-nav-actions {
 }
 
 @media (min-width: 992px) {
+  nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl > #vh-next-class.show,
   #vtopHeader #vtopHeaderBarControl > #vh-next-class.show {
     margin-left: auto !important;
     margin-right: 10px !important;
   }
 
+  nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl > #vh-next-class.show ~ vtop-helper-nav-actions,
   #vtopHeader #vtopHeaderBarControl > #vh-next-class.show ~ vtop-helper-nav-actions {
     margin-left: 0 !important;
   }
 
+  nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl > #vh-next-class.show ~ .navbar-nav.ms-auto,
+  nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl > #vh-next-class.show ~ ul.navbar-nav,
   #vtopHeader #vtopHeaderBarControl > #vh-next-class.show ~ .navbar-nav.ms-auto,
   #vtopHeader #vtopHeaderBarControl > #vh-next-class.show ~ ul.navbar-nav {
     margin-left: 2px !important;
   }
 }
 
+nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl > .navbar-nav.ms-auto,
+nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl > ul.navbar-nav,
 #vtopHeader #vtopHeaderBarControl > .navbar-nav.ms-auto,
 #vtopHeader #vtopHeaderBarControl > ul.navbar-nav,
 #vtopHeader .navbar-nav.ms-auto {
@@ -156,6 +206,7 @@ vtop-helper-nav-actions {
   font-size: 12.5px !important;
 }
 
+nav#vtopHeader#vtopHeader #vtopHeaderBarControl#vtopHeaderBarControl > vtop-helper-nav-logout,
 #vtopHeader #vtopHeaderBarControl > vtop-helper-nav-logout,
 #vtopHeader vtop-helper-nav-logout,
 vtop-helper-nav-logout {
@@ -214,6 +265,7 @@ const ICON_BUTTON_BASE_CSS = `
 
 const NAV_ACTIONS_SHADOW_CSS = `
   :host {
+    all: initial;
     display: inline-flex !important;
     visibility: visible !important;
     align-items: center !important;
@@ -228,11 +280,14 @@ const NAV_ACTIONS_SHADOW_CSS = `
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+    line-height: 1;
   }
 `;
 
 const LOGOUT_ICON_SHADOW_CSS = `
   :host {
+    all: initial;
     display: inline-flex !important;
     visibility: visible !important;
     align-items: center !important;
@@ -245,12 +300,13 @@ const LOGOUT_ICON_SHADOW_CSS = `
 
 const QUICKBAR_SHADOW_CSS = `
   :host {
+    all: initial;
     display: inline-flex !important;
     visibility: visible !important;
     opacity: 1 !important;
     align-items: center !important;
     flex: 0 0 auto !important;
-    margin: 0 !important;
+    margin: 0;
     box-sizing: border-box !important;
     vertical-align: middle !important;
   }
@@ -963,6 +1019,7 @@ export function mountQuickBar(
       const ui: ShadowRootContentScriptUi<HTMLElement> = await createShadowRootUi(ctx, {
         name: 'vtop-helper-quick-bar',
         position: 'inline',
+        inheritStyles: true,
         anchor: target.anchor,
         append: target.append,
         css: QUICKBAR_SHADOW_CSS,
@@ -1003,6 +1060,7 @@ export function mountQuickBar(
         actionsUi = await createShadowRootUi(ctx, {
           name: 'vtop-helper-nav-actions',
           position: 'inline',
+          inheritStyles: true,
           anchor: target.profileNav,
           append: 'before',
           css: NAV_ACTIONS_SHADOW_CSS,
@@ -1032,6 +1090,7 @@ export function mountQuickBar(
         logoutUi = await createShadowRootUi(ctx, {
           name: 'vtop-helper-nav-logout',
           position: 'inline',
+          inheritStyles: true,
           anchor: target.rightLogoutAnchor,
           append: 'last',
           css: LOGOUT_ICON_SHADOW_CSS,

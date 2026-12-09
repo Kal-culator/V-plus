@@ -260,9 +260,72 @@ export function shouldPromoteToActiveLive(
   return true;
 }
 
-/** Read cached active/live timetable from chrome.storage.local. */
-export async function getActiveLiveTimetable(): Promise<CachedTimetable | null> {
-  return timetableItem.getValue();
+function pickMostRecentTimetable(
+  entries: CachedTimetable[],
+): CachedTimetable | null {
+  let best: CachedTimetable | null = null;
+  for (const entry of entries) {
+    if (!best || (entry.updatedAt ?? 0) > (best.updatedAt ?? 0)) {
+      best = entry;
+    }
+  }
+  return best;
+}
+
+/**
+ * Read active/live timetable from storage. Never returns null if any cached
+ * timetable exists: prefers the calendar-active semester in `local:vtop_timetables_by_sem_v1`,
+ * then falls back to the most recently updated entry in `local:vtop_timetables_by_sem_v1`,
+ * and finally `local:vtop_timetable_v1` (while respecting explicit promoted live entries).
+ */
+export async function getActiveLiveTimetable(
+  now: Date = new Date(),
+): Promise<CachedTimetable | null> {
+  const [map, legacy] = await Promise.all([
+    getCachedTimetableMap(),
+    timetableItem.getValue(),
+  ]);
+
+  const mapEntries = Object.values(map).filter(Boolean);
+  const nonEmptyMap = mapEntries.filter((entry) => entry.slots.length > 0);
+  const calendarActiveMap = nonEmptyMap.filter((entry) =>
+    isCalendarActiveSemester(entry.semesterLabel, now),
+  );
+  const bestCalendar = pickMostRecentTimetable(calendarActiveMap);
+
+  if (legacy && legacy.slots.length > 0) {
+    if (bestCalendar) {
+      if (sameCachedSemester(bestCalendar, legacy)) {
+        return (bestCalendar.updatedAt ?? 0) >= (legacy.updatedAt ?? 0)
+          ? bestCalendar
+          : legacy;
+      }
+      const legacyIsCurrent = isCalendarActiveSemester(legacy.semesterLabel, now);
+      if (!legacyIsCurrent) {
+        const legacyTerm = parseAcademicTermInfo(legacy.semesterLabel);
+        const calTerm = parseAcademicTermInfo(bestCalendar.semesterLabel);
+        const legacyScore = legacyTerm
+          ? legacyTerm.startYear * 10 + legacyTerm.termOrder
+          : -1;
+        const calScore = calTerm
+          ? calTerm.startYear * 10 + calTerm.termOrder
+          : 0;
+        if (legacyScore < calScore) {
+          return bestCalendar;
+        }
+      }
+    }
+    return legacy;
+  }
+
+  if (bestCalendar) {
+    return bestCalendar;
+  }
+  const bestRecent = pickMostRecentTimetable(nonEmptyMap);
+  if (bestRecent) {
+    return bestRecent;
+  }
+  return pickMostRecentTimetable(mapEntries) ?? legacy ?? null;
 }
 
 /** Alias reading the protected active/live timetable from chrome.storage.local. */
@@ -325,7 +388,7 @@ export function upsertCachedTimetable(
         });
       }
 
-      const currentLive = await getActiveLiveTimetable();
+      const currentLive = await getActiveLiveTimetable(options?.now);
       if (
         options?.forceActive ||
         shouldPromoteToActiveLive(timetable, currentLive, options?.now)
@@ -344,9 +407,17 @@ export function upsertCachedTimetable(
 export function watchActiveLiveTimetable(
   callback: (timetable: CachedTimetable | null) => void,
 ): () => void {
-  return timetableItem.watch((next) => {
-    callback(next ?? null);
-  });
+  const notify = () => {
+    void getActiveLiveTimetable().then((resolved) => {
+      callback(resolved);
+    });
+  };
+  const unwatchLegacy = timetableItem.watch(notify);
+  const unwatchBySem = timetablesBySemItem.watch(notify);
+  return () => {
+    unwatchLegacy();
+    unwatchBySem();
+  };
 }
 
 /** Persist or clear cached timetable data cleanly in chrome.storage.local. */

@@ -201,4 +201,73 @@ describe('Active semester auto-selection on Attendance and Course Page', () => {
     });
     expect(disabledRes.selected).toBe(false);
   });
+
+  it('getActiveLiveTimetable never returns null when cached entries exist across overlapping terms or legacy key only', async () => {
+    const ttDoc = new DOMParser().parseFromString(timetableHtml, 'text/html');
+    const parsedTt = parseTimetable(ttDoc);
+    expect(parsedTt.ok).toBe(true);
+    if (!parsedTt.ok) return;
+
+    const fallDecNow = new Date(2026, 11, 9, 10, 0, 0);
+
+    // 1. Only local:vtop_timetables_by_sem_v1 exists (e.g. upgraded install before visiting Timetable, legacy key missing)
+    //    Prefers calendar-active term when available.
+    await fakeBrowser.storage.local.set({
+      vtop_timetable_v1: null,
+      vtop_timetables_by_sem_v1: {
+        'id:AP2026275': {
+          ...parsedTt.data,
+          semesterLabel: 'Winter Semester 2026-27',
+          activeSemesterId: 'AP2026275',
+          updatedAt: 2000,
+        },
+        'id:AP2026272': {
+          ...parsedTt.data,
+          semesterLabel: 'Fall Semester 2026-27',
+          activeSemesterId: 'AP2026272',
+          updatedAt: 1500,
+        },
+      },
+    });
+    const activePick = await getActiveLiveTimetable(fallDecNow);
+    expect(activePick?.activeSemesterId).toBe('AP2026272');
+    expect(activePick?.semesterLabel).toBe('Fall Semester 2026-27');
+
+    // 2. When NO cached semester in timetables_by_sem_v1 matches current calendar date (e.g. overlapping/past terms),
+    //    fall back to the most recently updated entry instead of returning null.
+    await fakeBrowser.storage.local.set({
+      vtop_timetable_v1: null,
+      vtop_timetables_by_sem_v1: {
+        'id:AP2025262': {
+          ...parsedTt.data,
+          semesterLabel: 'Fall Semester 2025-26',
+          activeSemesterId: 'AP2025262',
+          updatedAt: 1000,
+        },
+        'id:AP2026275': {
+          ...parsedTt.data,
+          semesterLabel: 'Winter Semester 2026-27',
+          activeSemesterId: 'AP2026275',
+          updatedAt: 3000,
+        },
+      },
+    });
+    const recentFallback = await getActiveLiveTimetable(fallDecNow);
+    expect(recentFallback?.activeSemesterId).toBe('AP2026275');
+    expect(recentFallback?.updatedAt).toBe(3000);
+
+    // 3. When timetables_by_sem_v1 is empty and ONLY legacy local:vtop_timetable_v1 exists, return legacy cleanly.
+    await fakeBrowser.storage.local.set({
+      vtop_timetables_by_sem_v1: {},
+      vtop_timetable_v1: {
+        ...parsedTt.data,
+        semesterLabel: 'Legacy Semester',
+        activeSemesterId: 'AP_LEGACY',
+        updatedAt: 500,
+      },
+    });
+    const legacyFallback = await getActiveLiveTimetable(fallDecNow);
+    expect(legacyFallback?.activeSemesterId).toBe('AP_LEGACY');
+    expect(legacyFallback?.semesterLabel).toBe('Legacy Semester');
+  });
 });
