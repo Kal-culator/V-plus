@@ -20,6 +20,10 @@ import {
   type QuickBarMountHandle,
 } from '../features/quick-bar';
 import {
+  ensureBaseLayoutFix,
+  syncSidePanelClearance,
+} from '../features/shared/layoutFix';
+import {
   mountTimetableUi,
   type TimetableMountHandle,
 } from '../features/timetable';
@@ -30,44 +34,6 @@ type PageMountHandle =
   | CgpaCalcMountHandle;
 
 type PageFeatureKey = 'timetable' | 'attendanceCalc' | 'cgpaCalc';
-
-const LAYOUT_STYLE_ATTR = 'data-vtop-helper-style';
-const LAYOUT_STYLE_VAL = 'layout-fix';
-
-const BASE_LAYOUT_FIX_CSS = `
-.hstack > #core-container.vw-100 {
-  width: auto !important;
-  flex: 1 1 0% !important;
-  min-width: 0 !important;
-  max-width: 100% !important;
-}
-
-#b3wrapper,
-#b5wrapper,
-#page-wrapper,
-#b5-pagewrapper,
-#main-section {
-  padding-left: 20px !important;
-  padding-right: 20px !important;
-  box-sizing: border-box !important;
-}
-
-#core-container .fixedTableContainer,
-#core-container .table-responsive {
-  max-width: 100%;
-  overflow-x: auto;
-}
-`;
-
-function ensureBaseLayoutFix(doc: Document): void {
-  if (doc.querySelector(`style[${LAYOUT_STYLE_ATTR}="${LAYOUT_STYLE_VAL}"]`)) {
-    return;
-  }
-  const style = doc.createElement('style');
-  style.setAttribute(LAYOUT_STYLE_ATTR, LAYOUT_STYLE_VAL);
-  style.textContent = BASE_LAYOUT_FIX_CSS;
-  (doc.head ?? doc.documentElement).appendChild(style);
-}
 
 const PAGE_FEATURE_MOUNT: Partial<
   Record<
@@ -194,6 +160,7 @@ export default defineContentScript({
 
     const syncNativeOverlays = () => {
       ensureBaseLayoutFix(document);
+      syncSidePanelClearance(document);
       applyDarkMode(document, currentSettings.features.darkMode);
       applyPrivacyMode(
         document,
@@ -206,7 +173,7 @@ export default defineContentScript({
       );
     };
 
-    const syncShellUi = (loggedIn: boolean): void => {
+    const syncShellUi = (loggedIn: boolean, activePage?: VtopPageKind): void => {
       shellSyncQueue = shellSyncQueue
         .catch(() => {})
         .then(async () => {
@@ -221,7 +188,7 @@ export default defineContentScript({
 
           if (wantQuickBar) {
             if (quickBarHandle && quickBarHandle.isConnected()) {
-              quickBarHandle.update(currentSettings);
+              quickBarHandle.update(currentSettings, activePage);
             } else {
               if (quickBarHandle) {
                 quickBarHandle.unmount();
@@ -232,6 +199,7 @@ export default defineContentScript({
                 document,
                 vitapAdapter,
                 currentSettings,
+                activePage,
               );
             }
           } else if (quickBarHandle) {
@@ -266,10 +234,14 @@ export default defineContentScript({
           (node !== document.documentElement &&
             node
               .getAttributeNames()
-              .some((attr) => attr.startsWith('data-vtop-privacy-')))),
+              .some(
+                (attr) =>
+                  attr.startsWith('data-vtop-privacy-') ||
+                  attr.startsWith('data-vtop-dark-'),
+              ))),
       onRouteChange: (route) => {
         syncNativeOverlays();
-        syncShellUi(route.loggedIn);
+        syncShellUi(route.loggedIn, route.page);
         syncPageUi(route.page);
       },
     });
@@ -279,7 +251,10 @@ export default defineContentScript({
       router.suppress(() => {
         syncNativeOverlays();
       });
-      syncShellUi(vitapAdapter.isLoggedIn(document));
+      syncShellUi(
+        vitapAdapter.isLoggedIn(document),
+        vitapAdapter.detectPage(document),
+      );
 
       const pageFeatureChanged =
         next.features.timetable !== prev.features.timetable ||
@@ -293,9 +268,20 @@ export default defineContentScript({
       }
     });
 
+    const handleResize = () => {
+      if (invalidated) {
+        return;
+      }
+      router.suppress(() => {
+        syncSidePanelClearance(document);
+      });
+    };
+    window.addEventListener('resize', handleResize);
+
     ctx.onInvalidated(() => {
       invalidated = true;
       pageMountSeq += 1;
+      window.removeEventListener('resize', handleResize);
       unwatch();
       router.stop();
       quickBarHandle?.unmount();

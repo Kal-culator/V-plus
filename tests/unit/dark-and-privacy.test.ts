@@ -3,6 +3,10 @@ import { createVitapAdapter, vitapAdapter, type VitapSelectorMap } from '../../s
 import { startVtopRouter } from '../../src/core/router';
 import { applyDarkMode } from '../../src/features/dark-mode';
 import {
+  ensureBaseLayoutFix,
+  syncSidePanelClearance,
+} from '../../src/features/shared/layoutFix';
+import {
   applyEarlyPrivacyAttributes,
   applyPrivacyMode,
   maskSensitiveValue,
@@ -64,41 +68,210 @@ describe('dark mode foundation', () => {
     expect(doc.documentElement.dataset.vtopDark).toBeUndefined();
   });
 
-  it('uses cohesive deep slate tokens and themes #vtopHeader, white cards, and dark headings', () => {
+  it('uses obsidian design tokens, frosted glass #vtopHeader, futuristic sidebar/tables, and fixes Outing dark mode', () => {
     const doc = makeDoc();
     applyDarkMode(doc, true);
     const css =
       doc.querySelector('style[data-vtop-helper-style="dark"]')?.textContent ?? '';
 
-    expect(css).toContain('--vh-bg: #0f172a');
-    expect(css).toContain('--vh-surface: #1e293b');
-    expect(css).toContain('--vh-border: #334155');
+    // Obsidian design system tokens
+    expect(css).toContain('--vh-bg: #090d16');
+    expect(css).toContain('--vh-surface: #111827');
+    expect(css).toContain('rgba(17, 24, 39, 0.78)');
+    expect(css).toContain('rgba(148, 163, 184, 0.14)');
     expect(css).toContain('--vh-text: #f1f5f9');
     expect(css).toContain('--vh-text-muted: #94a3b8');
+
+    // Frosted translucent glass #vtopHeader
     expect(css).toContain('#vtopHeader');
-    expect(css).toContain('.bg-white');
-    expect(css).toContain('.text-primary');
-    expect(css).toContain('.list-group-item');
-    expect(css).toContain('.badge');
-    expect(css).toContain('--bs-table-bg: #1e293b');
-    expect(css).toContain('--bs-table-striped-bg: #162032');
+    expect(css).toContain('rgba(9, 13, 22, 0.78)');
+    expect(css).toContain('backdrop-filter: blur(16px) saturate(160%)');
+
+    // Runtime computed-style sanitizer rules
+    expect(css).toContain('html[data-vtop-dark="true"] body [data-vtop-dark-surface="elevated"]');
+    expect(css).toContain('html[data-vtop-dark="true"] body [data-vtop-dark-surface="cell"]');
+    expect(css).toContain('html[data-vtop-dark="true"] body [data-vtop-dark-text="light"]');
+
+    // Sidebar glass rail, flyout menus, DataTables, and credits accent strip
+    expect(css).toContain('#sidePanel');
+    expect(css).toContain('#expandedSideBar');
+    expect(css).toContain('.SideBarMenuBtn');
+    expect(css).toContain('.SideBarMenuDropDown');
+    expect(css).toContain('.dataTables_wrapper');
+    expect(css).toContain('.paginate_button');
+    expect(css).toContain('.tt-credits');
+    expect(css).toContain('rgba(56, 189, 248, 0.12)');
+
+    // Bootstrap table & card surfaces
+    expect(css).toContain('--bs-table-bg: #111827');
+    expect(css).toContain('--bs-table-striped-bg: #0d1320');
     expect(css).toContain('.table > :not(caption) > * > *');
     expect(css).toContain('.bootstrap3-iso table');
     expect(css).toContain('.WhiteBackground');
+    expect(css).toContain('.list-group-item');
     expect(css).toContain('#fb7185');
-    // Outing Request form tables, light-grey inline styles, Bootstrap table variants, SUBMIT button & left heading clipping
-    expect(css).toContain('.table-light');
-    expect(css).toContain('.table-secondary');
-    expect(css).toContain('lightgrey');
-    expect(css).toContain('background-color: #e');
-    expect(css).toContain('rgb(2');
+
+    // Weekend Outing & Hostel Leave Outing dark mode fixes
+    expect(css).toContain('#161f30');
     expect(css).toContain('border-collapse: collapse');
     expect(css).toContain('input[type="submit"]');
+    expect(css).toContain('#0f172a');
+    expect(css).toContain('#334155');
+    expect(css).toContain('.rounded-pill');
+    expect(css).toContain('lightgrey');
+    expect(css).toContain('[style*="background-color: #f" i]');
+    expect(css).toContain('rgb(2');
+
     // Timetable Note info banner & Bootstrap alerts / callouts
     expect(css).toContain('.alert-info');
     expect(css).toContain('.alert-warning');
     expect(css).toContain('.callout-info');
     expect(css).toContain('.note-box');
+  });
+
+  it('sanitizes AJAX-injected light backgrounds and dark text via computed styles, preserves colorful accents, beats fragment <style>, and cleans up on disable', () => {
+    document.head.innerHTML = '';
+    document.body.innerHTML = `
+      <vtop-helper-quick-bar data-vtop-helper-host="true">
+        <div style="background-color: #ffffff; color: #111111;">Own Host</div>
+      </vtop-helper-quick-bar>
+      <div id="core-container">
+        <div id="b5-pagewrapper">
+          <style>
+            #core-container #b5-pagewrapper table.ajax-form td.ajax-weekend-td { background-color: rgb(233, 236, 239) !important; color: #222222 !important; }
+            #core-container #b5-pagewrapper .card .ajax-outing-body { background-color: #ffffff !important; }
+            #core-container #b5-pagewrapper .ajax-counter-pill { background-color: #f1f5f9 !important; color: #333333 !important; }
+            #core-container #b5-pagewrapper .ajax-leadership-val { color: #444444 !important; }
+            #core-container #b5-pagewrapper .ajax-accent-hdr { background-color: #0284c7 !important; color: #ffffff !important; }
+            #core-container #b5-pagewrapper .ajax-amber-hdr { background-color: #f59e0b !important; color: #ffffff !important; }
+          </style>
+          <table class="ajax-form">
+            <tbody>
+              <tr>
+                <td class="ajax-weekend-td">Choose place of visit*</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="card">
+            <div class="ajax-accent-hdr">Outing Header</div>
+            <div class="ajax-amber-hdr">Vacation Header</div>
+            <div class="ajax-outing-body">
+              <span class="ajax-counter-pill">0 General Outing requests</span>
+              <div class="ajax-leadership-val">Dr. School Dean</div>
+              <a href="#details" style="color: #38bdf8;">Details</a>
+            </div>
+          </div>
+          <table id="timeTableStyle">
+            <tbody>
+              <tr><td bgcolor="#CCFF33" style="background-color: #ccff33;">Registered</td></tr>
+            </tbody>
+          </table>
+          <img src="test.png" style="background-color: #ffffff;" />
+          <svg style="background-color: #ffffff;"><rect /></svg>
+          <canvas style="background-color: #ffffff;"></canvas>
+        </div>
+      </div>
+    `;
+
+    try {
+      applyDarkMode(document, true);
+
+      const styleEl = document.querySelector('style[data-vtop-helper-style="dark"]')!;
+      const fragmentStyle = document.querySelector('#b5-pagewrapper style')!;
+      expect(
+        Boolean(fragmentStyle.compareDocumentPosition(styleEl) & Node.DOCUMENT_POSITION_FOLLOWING),
+      ).toBe(true);
+
+      const weekendTd = document.querySelector('.ajax-weekend-td')!;
+      expect(weekendTd.getAttribute('data-vtop-dark-surface')).toBe('cell');
+      expect(weekendTd.getAttribute('data-vtop-dark-text')).toBe('light');
+
+      const outingBody = document.querySelector('.ajax-outing-body')!;
+      expect(outingBody.getAttribute('data-vtop-dark-surface')).toBe('elevated');
+
+      const counterPill = document.querySelector('.ajax-counter-pill')!;
+      expect(counterPill.getAttribute('data-vtop-dark-surface')).toBe('elevated');
+      expect(counterPill.getAttribute('data-vtop-dark-text')).toBe('light');
+
+      const leadershipVal = document.querySelector('.ajax-leadership-val')!;
+      expect(leadershipVal.getAttribute('data-vtop-dark-text')).toBe('light');
+
+      // Colorful headers, bright #38bdf8 links, #CCFF33 cells, media, and own hosts stay untouched
+      expect(document.querySelector('.ajax-accent-hdr')?.getAttribute('data-vtop-dark-surface')).toBeNull();
+      expect(document.querySelector('.ajax-amber-hdr')?.getAttribute('data-vtop-dark-surface')).toBeNull();
+      expect(document.querySelector('a[href="#details"]')?.getAttribute('data-vtop-dark-text')).toBeNull();
+      expect(document.querySelector('#timeTableStyle td[bgcolor="#CCFF33"]')?.getAttribute('data-vtop-dark-surface')).toBeNull();
+      expect(document.querySelector('img')?.getAttribute('data-vtop-dark-surface')).toBeNull();
+      expect(document.querySelector('svg')?.getAttribute('data-vtop-dark-surface')).toBeNull();
+      expect(document.querySelector('canvas')?.getAttribute('data-vtop-dark-surface')).toBeNull();
+      expect(document.querySelector('vtop-helper-quick-bar div')?.getAttribute('data-vtop-dark-surface')).toBeNull();
+
+      // Disabling Dark Mode cleanly strips all data-vtop-dark-* attributes
+      applyDarkMode(document, false);
+      expect(document.documentElement.dataset.vtopDark).toBeUndefined();
+      expect(document.querySelectorAll('[data-vtop-dark-surface]')).toHaveLength(0);
+      expect(document.querySelectorAll('[data-vtop-dark-text]')).toHaveLength(0);
+    } finally {
+      delete document.documentElement.dataset.vtopDark;
+      document.head.innerHTML = '';
+      document.body.innerHTML = '';
+    }
+  });
+
+  it('adds left clearance when fixed #sidePanel overlaps #core-container without double-padding flex layouts', () => {
+    document.head.innerHTML = '';
+    document.body.innerHTML = `
+      <div class="hstack">
+        <div id="sidePanel" style="position: fixed; left: 0; width: 56px;">
+          <div class="btn-toolbar"></div>
+        </div>
+        <div id="core-container">
+          <div id="b5wrapper">
+            <div id="b5-pagewrapper">
+              <h3>Weekend Outing Request</h3>
+              <div class="dataTables_wrapper">Show 10 entries</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    try {
+      ensureBaseLayoutFix(document);
+      const layoutStyle =
+        document.querySelector('style[data-vtop-helper-style="layout-fix"]')
+          ?.textContent ?? '';
+      expect(layoutStyle).toContain('#core-container .row');
+      expect(layoutStyle).toContain('margin-left: 0 !important');
+      expect(layoutStyle).toContain('#b5-pagewrapper');
+
+      const sidePanel = document.querySelector('#sidePanel') as HTMLElement;
+      const coreContainer = document.querySelector('#core-container') as HTMLElement;
+
+      // Simulate fixed #sidePanel (0..56px) overlapping #core-container (left: 0)
+      sidePanel.getBoundingClientRect = () =>
+        ({ left: 0, right: 56, width: 56, height: 600, top: 60, bottom: 660, x: 0, y: 60, toJSON: () => ({}) }) as DOMRect;
+      coreContainer.getBoundingClientRect = () =>
+        ({ left: 0, right: 1200, width: 1200, height: 600, top: 60, bottom: 660, x: 0, y: 60, toJSON: () => ({}) }) as DOMRect;
+
+      syncSidePanelClearance(document);
+      expect(coreContainer.style.getPropertyValue('padding-left')).toBe('56px');
+      expect(coreContainer.getAttribute('data-vtop-helper-clearance')).toBe('56');
+
+      // Calling repeatedly never compounds clearance
+      syncSidePanelClearance(document);
+      expect(coreContainer.style.getPropertyValue('padding-left')).toBe('56px');
+
+      // When #core-container already starts to the right of #sidePanel (flex layout), zero extra clearance is added
+      coreContainer.getBoundingClientRect = () =>
+        ({ left: 56, right: 1200, width: 1144, height: 600, top: 60, bottom: 660, x: 56, y: 60, toJSON: () => ({}) }) as DOMRect;
+      syncSidePanelClearance(document);
+      expect(coreContainer.style.getPropertyValue('padding-left')).toBe('');
+      expect(coreContainer.hasAttribute('data-vtop-helper-clearance')).toBe(false);
+    } finally {
+      document.head.innerHTML = '';
+      document.body.innerHTML = '';
+    }
   });
 });
 

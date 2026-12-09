@@ -22,13 +22,15 @@ export interface VtopRouterHandle {
   stop(): void;
 }
 
-function hasPrivacyExtensionAttr(node: Node): boolean {
+function isExtensionMutatedAttr(attr: string): boolean {
+  return attr.startsWith('data-vtop-privacy-') || attr.startsWith('data-vtop-dark-');
+}
+
+function hasExtensionAttr(node: Node): boolean {
   if (!(node instanceof Element) || node === node.ownerDocument?.documentElement) {
     return false;
   }
-  return node
-    .getAttributeNames()
-    .some((attr) => attr.startsWith('data-vtop-privacy-'));
+  return node.getAttributeNames().some(isExtensionMutatedAttr);
 }
 
 function isInsideOwnNode(
@@ -41,7 +43,7 @@ function isInsideOwnNode(
   const rootEl = node.ownerDocument?.documentElement ?? null;
   let current: Node | null = node;
   while (current) {
-    if (current !== rootEl && (hasPrivacyExtensionAttr(current) || isOwnNode?.(current))) {
+    if (current !== rootEl && (hasExtensionAttr(current) || isOwnNode?.(current))) {
       return true;
     }
     current = current.parentNode;
@@ -55,7 +57,8 @@ function recordBelongsOnlyToExtension(
 ): boolean {
   if (
     record.type === 'attributes' &&
-    record.attributeName?.startsWith('data-vtop-privacy-')
+    record.attributeName !== null &&
+    isExtensionMutatedAttr(record.attributeName)
   ) {
     return true;
   }

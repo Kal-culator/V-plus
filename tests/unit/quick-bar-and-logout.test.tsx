@@ -120,7 +120,9 @@ describe('QuickBar and Logout Shadow DOM UI components', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Logout/i }));
+    const quickLogout = screen.getByRole('button', { name: /Logout/i });
+    expect(quickLogout.querySelector('svg')).not.toBeNull();
+    fireEvent.click(quickLogout);
     expect(logoutSpy).toHaveBeenCalledTimes(1);
 
     rerender(
@@ -181,7 +183,7 @@ describe('QuickBar and Logout Shadow DOM UI components', () => {
     expect(logoutSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('mounts inside #vtopHeaderBarControl alongside/replacing empty #quickLinks without double-offsetting body padding', async () => {
+  it('renders native flat links on the left and icon-only Dark/Privacy, profile, and Logout icon on the right', async () => {
     document.body.innerHTML = '';
     const parsedShell = loadShellDoc();
     document.body.innerHTML = parsedShell.body.innerHTML;
@@ -193,26 +195,54 @@ describe('QuickBar and Logout Shadow DOM UI components', () => {
 
     const barControl = document.querySelector('#vtopHeaderBarControl');
     const host = barControl?.querySelector('vtop-helper-quick-bar');
+    const actionsHost = barControl?.querySelector('vtop-helper-nav-actions');
     const logoutHost = barControl?.querySelector('vtop-helper-nav-logout');
     const profileNav = barControl?.querySelector('.navbar-nav.ms-auto');
     expect(host).not.toBeNull();
+    expect(actionsHost).not.toBeNull();
     expect(logoutHost).not.toBeNull();
+
+    // Left: flat links first; Right cluster: Dark/Privacy icons -> student profile -> Logout icon
     expect(barControl?.firstElementChild).toBe(host);
-    // Logout lives on the far right after student profile (.navbar-nav.ms-auto), not inside quick-bar pills
-    expect(barControl?.lastElementChild).toBe(logoutHost);
+    expect(actionsHost?.nextElementSibling).toBe(profileNav);
     expect(profileNav?.nextElementSibling).toBe(logoutHost);
-    expect(host?.shadowRoot?.querySelector('button')?.textContent).not.toContain('Logout');
-    expect(
-      [...(host?.shadowRoot?.querySelectorAll('button') ?? [])].some((b) =>
-        /Logout/i.test(b.textContent ?? ''),
-      ),
-    ).toBe(false);
-    expect(logoutHost?.shadowRoot?.querySelector('button')?.textContent).toContain('Logout');
+    expect(barControl?.lastElementChild).toBe(logoutHost);
+
+    // Left quick-bar only holds navigation links (Timetable, Marks, Grades, Attendance, Outing)
+    const leftButtons = [...(host?.shadowRoot?.querySelectorAll('button') ?? [])];
+    expect(leftButtons.map((b) => b.textContent?.trim())).toEqual([
+      'Timetable',
+      'Marks',
+      'Grades',
+      'Attendance',
+      'Outing ▾',
+    ]);
+
+    // Right actions host holds icon-only Dark Mode and Privacy Mode toggle buttons with tooltips + SVGs
+    const actionButtons = [...(actionsHost?.shadowRoot?.querySelectorAll('button') ?? [])];
+    expect(actionButtons).toHaveLength(2);
+    expect(actionButtons[0]?.getAttribute('aria-label')).toMatch(/Dark Mode/i);
+    expect(actionButtons[0]?.getAttribute('title')).toMatch(/Dark Mode/i);
+    expect(actionButtons[0]?.querySelector('svg')).not.toBeNull();
+    expect(actionButtons[0]?.textContent?.trim()).toBe('');
+    expect(actionButtons[1]?.getAttribute('aria-label')).toMatch(/Privacy Mode/i);
+    expect(actionButtons[1]?.getAttribute('title')).toMatch(/Privacy Mode/i);
+    expect(actionButtons[1]?.querySelector('svg')).not.toBeNull();
+    expect(actionButtons[1]?.textContent?.trim()).toBe('');
+
+    // Logout host holds icon-only Logout button with tooltip + SVG
+    const logoutBtn = logoutHost?.shadowRoot?.querySelector('button') as HTMLButtonElement;
+    expect(logoutBtn).not.toBeNull();
+    expect(logoutBtn.getAttribute('aria-label')).toBe('Logout');
+    expect(logoutBtn.getAttribute('title')).toBe('Logout');
+    expect(logoutBtn.querySelector('svg')).not.toBeNull();
+    expect(logoutBtn.textContent?.trim()).toBe('');
+
     const nativeLogoutSpy = vi.fn((e: Event) => e.preventDefault());
     document
       .querySelector('#logoutForm1 button[type="submit"]')
       ?.addEventListener('click', nativeLogoutSpy);
-    (logoutHost?.shadowRoot?.querySelector('button') as HTMLButtonElement).click();
+    logoutBtn.click();
     expect(nativeLogoutSpy).toHaveBeenCalledTimes(1);
 
     handle?.update({
@@ -224,32 +254,61 @@ describe('QuickBar and Logout Shadow DOM UI components', () => {
     expect(document.body.style.paddingTop).toBe('61px');
     expect(document.documentElement.dataset.vtopQuickbar).toBeUndefined();
 
-    const injectedNavStyles = [...document.querySelectorAll('style')].map(
-      (s) => s.textContent ?? '',
-    );
-    expect(injectedNavStyles.some((css) => css.includes('margin-top: 42px'))).toBe(false);
-
+    // Native flat link CSS (no chunky pill borders/glows)
     const shadowCss = host?.shadowRoot?.querySelector('style')?.textContent ?? '';
     expect(shadowCss).toContain(':host');
-    expect(shadowCss).toContain('flex: 0 0 auto !important');
-    expect(shadowCss).toContain('flex-wrap: nowrap');
+    expect(shadowCss).toContain('background: transparent');
+    expect(shadowCss).toContain('border: 0');
+    expect(shadowCss).toContain('border-radius: 6px');
     expect(shadowCss).not.toContain('position: fixed');
+
+    const actionsShadowCss = actionsHost?.shadowRoot?.querySelector('style')?.textContent ?? '';
+    expect(actionsShadowCss).toContain('margin-left: auto !important');
+    expect(actionsShadowCss).toContain('border-radius: 999px');
+
+    const logoutShadowCss = logoutHost?.shadowRoot?.querySelector('style')?.textContent ?? '';
+    expect(logoutShadowCss).toContain('border-radius: 999px');
 
     const lightNavCss =
       document.querySelector('style[data-vtop-helper-style="quickbar-nav"]')
         ?.textContent ?? '';
     expect(lightNavCss).toContain('#vtopHeader #quickLinks');
     expect(lightNavCss).toContain('display: none !important');
-    expect(lightNavCss).toContain('display: inline-flex !important');
-    expect(lightNavCss).toContain('visibility: visible !important');
-    expect(lightNavCss).toContain('margin-left: 12px !important');
-    expect(lightNavCss).toContain('margin-right: 0 !important');
-    expect(lightNavCss).toContain('vtop-helper-nav-logout');
+    expect(lightNavCss).toContain('justify-content: flex-start !important');
+    expect(lightNavCss).toContain('vtop-helper-nav-actions');
     expect(lightNavCss).toContain('margin-left: auto !important');
+    expect(lightNavCss).toContain('vtop-helper-nav-logout');
     expect(lightNavCss).toContain('flex-wrap: nowrap !important');
+    expect(lightNavCss).toContain('strong.mx-auto');
 
     handle?.unmount();
     ctx.notifyInvalidated();
+
+    // Live VTOP DOM with <div id="quickLinks" class="d-inline-block me-auto"> and <strong class="mx-auto"></strong>:
+    // resolveQuickBarMountTarget MUST skip strong.mx-auto and mount quick-bar flush-left as first child of #vtopHeaderBarControl.
+    const barWithLiveSpacer = document.querySelector('#vtopHeaderBarControl')!;
+    const liveQuickLinks = document.createElement('div');
+    liveQuickLinks.id = 'quickLinks';
+    liveQuickLinks.className = 'd-inline-block me-auto';
+    const liveStrongSpacer = document.createElement('strong');
+    liveStrongSpacer.className = 'mx-auto fw-bold text-light bg-danger';
+    barWithLiveSpacer.prepend(liveQuickLinks, liveStrongSpacer);
+
+    const liveTarget = resolveQuickBarMountTarget(document);
+    expect(liveTarget?.anchor).toBe(barWithLiveSpacer);
+    expect(liveTarget?.append).toBe('first');
+
+    const ctxLive = new ContentScriptContext('test-quickbar-live-spacer');
+    const handleLive = await mountQuickBar(ctxLive, document, vitapAdapter, DEFAULT_SETTINGS, 'timetable');
+    const liveHost = barWithLiveSpacer.querySelector('vtop-helper-quick-bar');
+    expect(barWithLiveSpacer.firstElementChild).toBe(liveHost);
+    expect(
+      liveHost?.shadowRoot?.querySelector('button[aria-current="page"]')?.textContent,
+    ).toContain('Timetable');
+    handleLive?.unmount();
+    ctxLive.notifyInvalidated();
+    liveQuickLinks.remove();
+    liveStrongSpacer.remove();
 
     // When native Home/Print icons + populated #quickLinks.d-inline-block exist inside #vtopHeaderBarControl,
     // mountQuickBar MUST anchor after Home/Print (never relative to #quickLinks) as a direct child of #vtopHeaderBarControl.
@@ -287,6 +346,34 @@ describe('QuickBar and Logout Shadow DOM UI components', () => {
     document.body.style.paddingTop = '';
   });
 
+  it('highlights the active VTOP page pill (Marks, Grades on grade-history, Attendance, Outing)', () => {
+    const doc = loadShellDoc();
+    const { rerender } = render(
+      <QuickBar
+        doc={doc}
+        adapter={vitapAdapter}
+        settings={DEFAULT_SETTINGS}
+        activePage="grade-history"
+      />,
+    );
+
+    const gradesBtn = screen.getByRole('button', { name: 'Grades' });
+    expect(gradesBtn.getAttribute('aria-current')).toBe('page');
+    expect(gradesBtn.classList.contains('is-active')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Marks' }).getAttribute('aria-current')).toBeNull();
+
+    rerender(
+      <QuickBar
+        doc={doc}
+        adapter={vitapAdapter}
+        settings={DEFAULT_SETTINGS}
+        activePage="outing-weekend"
+      />,
+    );
+    const outingBtn = screen.getByRole('button', { name: /Outing/i });
+    expect(outingBtn.classList.contains('is-active')).toBe(true);
+  });
+
   it('prevents duplicate mounts when mountQuickBar is invoked concurrently or repeatedly', async () => {
     const parsedShell = loadShellDoc();
     document.body.innerHTML = parsedShell.body.innerHTML;
@@ -299,10 +386,12 @@ describe('QuickBar and Logout Shadow DOM UI components', () => {
     ]);
 
     expect(document.querySelectorAll('vtop-helper-quick-bar')).toHaveLength(1);
+    expect(document.querySelectorAll('vtop-helper-nav-actions')).toHaveLength(1);
     expect(document.querySelectorAll('vtop-helper-nav-logout')).toHaveLength(1);
 
     const freshHandle = await mountQuickBar(ctx, document, vitapAdapter, DEFAULT_SETTINGS);
     expect(document.querySelectorAll('vtop-helper-quick-bar')).toHaveLength(1);
+    expect(document.querySelectorAll('vtop-helper-nav-actions')).toHaveLength(1);
     expect(document.querySelectorAll('vtop-helper-nav-logout')).toHaveLength(1);
 
     for (const h of handles) {

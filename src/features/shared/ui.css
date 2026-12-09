@@ -1,9 +1,9 @@
 :root {
   color-scheme: dark;
-  --ui-bg: #0f172a;
-  --ui-surface: #1e293b;
-  --ui-surface-alt: #273549;
-  --ui-border: #334155;
+  --ui-bg: #090d16;
+  --ui-surface: #111827;
+  --ui-surface-alt: #1e293b;
+  --ui-border: rgba(148, 163, 184, 0.14);
   --ui-text: #f1f5f9;
   --ui-muted: #94a3b8;
   --ui-accent: #38bdf8;

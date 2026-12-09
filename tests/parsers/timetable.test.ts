@@ -63,29 +63,159 @@ describe('timetable DOM parser', () => {
       faculty: 'FACULTY_SE',
     });
 
-    // Lab slots L3 (09:50-10:40) and L4 (10:41-11:30) use LAB timing row, NOT THEORY timing row!
-    const labL3 = result.data.slots.find(
-      (s) => s.day === 'TUE' && s.slot === 'L3',
+    // Consecutive Lab slots L3 (09:50-10:40) + L4 (10:40-11:30) across VTOP '--' spacer merge into ONE L3+L4 block (09:50-11:30)
+    expect(result.data.slots.find((s) => s.day === 'TUE' && s.slot === 'L3')).toBeUndefined();
+    expect(result.data.slots.find((s) => s.day === 'TUE' && s.slot === 'L4')).toBeUndefined();
+    const mergedLab = result.data.slots.find(
+      (s) => s.day === 'TUE' && s.slot === 'L3+L4',
     );
-    const labL4 = result.data.slots.find(
-      (s) => s.day === 'TUE' && s.slot === 'L4',
-    );
-    expect(labL3).toMatchObject({
+    expect(mergedLab).toEqual({
       courseCode: 'MAT1010',
+      courseTitle: 'Probability and Statistics',
       courseType: 'LAB',
+      slot: 'L3+L4',
+      day: 'TUE',
       startTime: '09:50',
-      endTime: '10:40',
-      venue: '121-CB',
-      faculty: 'FACULTY_MAT_LAB',
-    });
-    expect(labL4).toMatchObject({
-      courseCode: 'MAT1010',
-      courseType: 'LAB',
-      startTime: '10:40',
       endTime: '11:30',
       venue: '121-CB',
       faculty: 'FACULTY_MAT_LAB',
     });
+  });
+
+  it('merges consecutive 2-slot labs (L9+L10, L25+L26) across VTOP -- spacer columns with :01/:41/:51 timestamps and strips spacers', () => {
+    const html = `
+      <div id="studentTimeTable">
+        <select id="semesterSubId"><option value="AP2026275" selected>Winter Semester 2026-27</option></select>
+      </div>
+      <div id="loadMyFragment">
+        <table class="tt-table">
+          <tbody>
+            <tr>
+              <td><input type="checkbox" checked></td><td>1</td><td>General</td>
+              <td><div>CSE2008 - Operating Systems</div><div>( Embedded Lab )</div></td>
+              <td>0 0 2 0 1.0</td><td>-</td><td>Regular</td><td>AP1</td>
+              <td><div>L9+L10 - </div><div>214-CB</div></td>
+              <td><div>DR_OS - </div><div>SCOPE</div></td>
+              <td>-</td><td>-</td><td>-</td>
+            </tr>
+            <tr>
+              <td><input type="checkbox" checked></td><td>2</td><td>General</td>
+              <td><div>CSE2007 - Database Management Systems</div><div>( Embedded Lab )</div></td>
+              <td>0 0 2 0 1.0</td><td>-</td><td>Regular</td><td>AP2</td>
+              <td><div>L25+L26 - </div><div>310-CB</div></td>
+              <td><div>DR_DB - </div><div>SCOPE</div></td>
+              <td>-</td><td>-</td><td>-</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <table id="timeTableStyle">
+        <tbody>
+          <tr>
+            <td rowspan="2">THEORY</td><td>Start</td>
+            <td>08:00</td><td>09:00</td><td>09:01</td><td>10:00</td><td>10:01</td><td>11:00</td>
+          </tr>
+          <tr>
+            <td>End</td>
+            <td>08:50</td><td>09:50</td><td>09:51</td><td>10:50</td><td>10:51</td><td>11:50</td>
+          </tr>
+          <tr>
+            <td rowspan="2">LAB</td><td>Start</td>
+            <td>08:00</td><td>08:50</td><td>08:51</td><td>09:50</td><td>09:51</td><td>10:40</td>
+          </tr>
+          <tr>
+            <td>End</td>
+            <td>08:50</td><td>09:40</td><td>09:41</td><td>10:40</td><td>10:41</td><td>11:30</td>
+          </tr>
+          <tr>
+            <td rowspan="2">WED</td><td>THEORY</td>
+            <td>TGG1</td><td>D1</td><td>-</td><td>F1</td><td>-</td><td>E1</td>
+          </tr>
+          <tr>
+            <td>LAB</td>
+            <td>L7</td><td>L8</td><td>--</td><td>L9-CSE2008-ELA-214-CB-ALL</td><td>--</td><td>L10-CSE2008-ELA-214-CB-ALL</td>
+          </tr>
+          <tr>
+            <td rowspan="2">SAT</td><td>THEORY</td>
+            <td>TDD1</td><td>E1</td><td>-</td><td>C1</td><td>-</td><td>TF1</td>
+          </tr>
+          <tr>
+            <td>LAB</td>
+            <td>L25-CSE2007-ELA-310-CB-ALL</td><td>L26-CSE2007-ELA-310-CB-ALL</td><td>--</td><td>L27</td><td>--</td><td>L28</td>
+          </tr>
+        </tbody>
+      </table>
+    `;
+    const result = parseTimetable(makeDoc(html));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.data.slots).toHaveLength(2);
+    expect(result.data.slots).toContainEqual({
+      courseCode: 'CSE2008',
+      courseTitle: 'Operating Systems',
+      courseType: 'LAB',
+      slot: 'L9+L10',
+      day: 'WED',
+      startTime: '09:50',
+      endTime: '11:30',
+      venue: '214-CB',
+      faculty: 'DR_OS',
+    });
+    expect(result.data.slots).toContainEqual({
+      courseCode: 'CSE2007',
+      courseTitle: 'Database Management Systems',
+      courseType: 'LAB',
+      slot: 'L25+L26',
+      day: 'SAT',
+      startTime: '08:00',
+      endTime: '09:40',
+      venue: '310-CB',
+      faculty: 'DR_DB',
+    });
+  });
+
+  it('does not merge lab slots across a 10-minute break or differing courseCode/venue', () => {
+    const html = `
+      <table id="timeTableStyle">
+        <tbody>
+          <tr>
+            <td rowspan="2">THEORY</td><td>Start</td>
+            <td>08:00</td><td>09:00</td><td>09:01</td><td>10:00</td><td>10:01</td><td>11:00</td>
+          </tr>
+          <tr>
+            <td>End</td>
+            <td>08:50</td><td>09:50</td><td>09:51</td><td>10:50</td><td>10:51</td><td>11:50</td>
+          </tr>
+          <tr>
+            <td rowspan="2">LAB</td><td>Start</td>
+            <td>08:00</td><td>08:50</td><td>08:51</td><td>09:50</td><td>09:51</td><td>10:40</td>
+          </tr>
+          <tr>
+            <td>End</td>
+            <td>08:50</td><td>09:40</td><td>09:41</td><td>10:40</td><td>10:41</td><td>11:30</td>
+          </tr>
+          <tr>
+            <td rowspan="2">TUE</td><td>THEORY</td>
+            <td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td>
+          </tr>
+          <tr>
+            <td>LAB</td>
+            <td>L1-CSE1001-ELA-101-CB-ALL</td><td>L2-CSE1001-ELA-102-CB-ALL</td><td>--</td><td>L3-CSE1001-ELA-102-CB-ALL</td><td>--</td><td>L4-CSE1002-ELA-102-CB-ALL</td>
+          </tr>
+        </tbody>
+      </table>
+    `;
+    const result = parseTimetable(makeDoc(html));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.data.slots.map((s) => `${s.slot}:${s.courseCode}:${s.venue}`)).toEqual([
+      'L1:CSE1001:101-CB',
+      'L2:CSE1001:102-CB',
+      'L3:CSE1001:102-CB',
+      'L4:CSE1002:102-CB',
+    ]);
   });
 
   it('distinguishes Theory vs Lab faculty/title when same courseCode has both components', () => {

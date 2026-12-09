@@ -57,8 +57,8 @@ html[data-vtop-privacy="true"] [data-vtop-privacy-eye="true"] {
 }
 
 html[data-vtop-dark="true"][data-vtop-privacy="true"] [data-vtop-privacy-eye="true"] {
-  border-color: #475569;
-  background: #273549;
+  border-color: rgba(148, 163, 184, 0.22);
+  background: #111827;
   color: #e2e8f0;
 }
 
@@ -116,8 +116,8 @@ html[data-vtop-privacy="true"] [data-vtop-privacy-course-toggle="true"] {
 
 html[data-vtop-dark="true"][data-vtop-privacy="true"] [data-vtop-privacy-toggle-all="true"],
 html[data-vtop-dark="true"][data-vtop-privacy="true"] [data-vtop-privacy-course-toggle="true"] {
-  border-color: #334155;
-  background: #1e293b;
+  border-color: rgba(148, 163, 184, 0.22);
+  background: #111827;
   color: #f1f5f9;
 }
 

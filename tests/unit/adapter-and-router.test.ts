@@ -255,7 +255,7 @@ describe('MutationObserver SPA router', () => {
     await vi.advanceTimersByTimeAsync(250);
     expect(evaluations).toBe(1);
 
-    // Later mutations on privacy toolbars, columns, eye buttons, and data-vtop-privacy-* attributes must be ignored.
+    // Later mutations on privacy toolbars, columns, eye buttons, and data-vtop-privacy-* / data-vtop-dark-* attributes must be ignored.
     const wrapper = doc.querySelector('#grade-view')!;
     const toolbar = doc.createElement('div');
     toolbar.setAttribute('data-vtop-privacy-toolbar', 'true');
@@ -263,10 +263,57 @@ describe('MutationObserver SPA router', () => {
 
     const cell = doc.querySelector('.cgpa-cell')!;
     cell.setAttribute('data-vtop-privacy-peeked', 'true');
+    cell.setAttribute('data-vtop-dark-surface', 'cell');
+    cell.setAttribute('data-vtop-dark-text', 'light');
     const eye = doc.createElement('button');
     eye.setAttribute('data-vtop-privacy-eye', 'true');
     cell.appendChild(eye);
 
+    await vi.advanceTimersByTimeAsync(250);
+    expect(evaluations).toBe(1);
+
+    router.stop();
+  });
+
+  it('keeps dark-mode DOM sanitization idempotent inside router.suppress without MutationObserver flicker loops', async () => {
+    vi.useFakeTimers();
+    const doc = makeDocument(`
+      <html>
+        <head></head>
+        <body>
+          <main id="page-wrapper">
+            <div class="ajax-card" style="background-color: #ffffff; color: #333333;">Dean Name</div>
+          </main>
+        </body>
+      </html>
+    `);
+
+    const adapter = createVitapAdapter(TEST_SELECTORS);
+    let evaluations = 0;
+
+    const router = startVtopRouter({
+      doc,
+      adapter,
+      debounceMs: 30,
+      onRouteChange: () => {
+        evaluations += 1;
+        const card = doc.querySelector('.ajax-card');
+        if (card) {
+          card.setAttribute('data-vtop-dark-surface', 'elevated');
+          card.setAttribute('data-vtop-dark-text', 'light');
+        }
+      },
+    });
+
+    expect(evaluations).toBe(1);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(evaluations).toBe(1);
+
+    router.suppress(() => {
+      const card = doc.querySelector('.ajax-card')!;
+      card.removeAttribute('data-vtop-dark-surface');
+      card.removeAttribute('data-vtop-dark-text');
+    });
     await vi.advanceTimersByTimeAsync(250);
     expect(evaluations).toBe(1);
 

@@ -47,14 +47,14 @@ const CGPA_SHADOW_CSS = `
     max-width: 100%;
     box-sizing: border-box;
     overflow: visible;
-    margin: 14px 0 18px;
-    padding: 16px;
-    border-radius: 12px;
-    border: 1px solid var(--vh-border, #334155);
-    background: var(--vh-surface, #1e293b);
+    margin: 14px 0 20px;
+    padding: 18px;
+    border-radius: 14px;
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    background: var(--vh-surface, #111827);
     color: var(--vh-text, #f1f5f9);
-    box-shadow: 0 6px 20px rgba(2, 6, 23, 0.14);
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    box-shadow: 0 12px 32px rgba(2, 6, 23, 0.36);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
     font-size: 12px;
   }
 
@@ -69,9 +69,9 @@ const CGPA_SHADOW_CSS = `
 
   .vh-cgpa-title {
     margin: 0;
-    font-size: 16px;
+    font-size: 17px;
     font-weight: 700;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
   }
 
   .vh-cgpa-sub {
@@ -86,11 +86,11 @@ const CGPA_SHADOW_CSS = `
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 10px 12px;
+    padding: 10px 14px;
     margin-bottom: 14px;
-    border-radius: 10px;
-    border: 1px solid var(--vh-border, #334155);
-    background: var(--vh-bg, #0f172a);
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    background: var(--vh-bg, #090d16);
   }
 
   .vh-cgpa-kpis {
@@ -154,9 +154,9 @@ const CGPA_SHADOW_CSS = `
   .vh-cgpa-card {
     min-width: 0;
     max-width: 100%;
-    border: 1px solid var(--vh-border, #334155);
-    border-radius: 11px;
-    background: var(--vh-bg, #0f172a);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 12px;
+    background: var(--vh-bg, #090d16);
     padding: 14px;
   }
 
@@ -206,13 +206,14 @@ const CGPA_SHADOW_CSS = `
   .vh-cgpa-input {
     width: 100%;
     min-width: 0;
-    padding: 6px 9px;
-    border-radius: 8px;
-    border: 1px solid var(--vh-border, #334155);
-    background: var(--vh-surface, #1e293b);
+    padding: 7px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    background: var(--vh-surface, #111827);
     color: var(--vh-text, #f1f5f9);
     font-size: 12px;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
 
   .vh-cgpa-input.is-privacy-masked {

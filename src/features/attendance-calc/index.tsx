@@ -21,6 +21,8 @@ import {
   mountDocumentSingleton,
 } from '../shared/mountSingleton';
 
+const LOCKED_TARGET_PERCENT = 75;
+
 const ATTENDANCE_SHADOW_CSS = `
   :host {
     display: block !important;
@@ -39,14 +41,14 @@ const ATTENDANCE_SHADOW_CSS = `
     max-width: 100%;
     box-sizing: border-box;
     overflow-x: hidden;
-    margin: 12px 0 18px;
-    padding: 16px;
-    border-radius: 12px;
-    border: 1px solid var(--vh-border, #334155);
-    background: var(--vh-surface, #1e293b);
+    margin: 12px 0 20px;
+    padding: 18px;
+    border-radius: 14px;
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    background: var(--vh-surface, #111827);
     color: var(--vh-text, #f1f5f9);
-    box-shadow: 0 6px 20px rgba(2, 6, 23, 0.14);
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    box-shadow: 0 12px 32px rgba(2, 6, 23, 0.36);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
     font-size: 12px;
   }
 
@@ -61,15 +63,17 @@ const ATTENDANCE_SHADOW_CSS = `
 
   .vh-att-title {
     margin: 0;
-    font-size: 16px;
+    font-size: 17px;
     font-weight: 700;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
+    color: #f8fafc;
   }
 
   .vh-att-sub {
     margin: 3px 0 0;
     color: var(--vh-text-muted, #94a3b8);
     font-size: 12px;
+    font-variant-numeric: tabular-nums;
   }
 
   .vh-att-toolbar {
@@ -79,76 +83,62 @@ const ATTENDANCE_SHADOW_CSS = `
     flex-wrap: wrap;
     align-items: center;
     gap: 10px 14px;
-    padding: 10px 12px;
-    margin-bottom: 12px;
-    border-radius: 10px;
-    border: 1px solid var(--vh-border, #334155);
-    background: var(--vh-bg, #0f172a);
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    background: rgba(17, 24, 39, 0.78);
   }
 
-  .vh-att-presets {
+  .vh-att-target-badge {
     display: inline-flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 9px;
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    background: rgba(56, 189, 248, 0.14);
+    color: #7dd3fc;
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
   }
 
   .vh-att-field {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
     font-size: 12px;
     font-weight: 600;
-    color: var(--vh-text-muted, #94a3b8);
+    color: #cbd5e1;
     cursor: pointer;
   }
 
   .vh-att-field input[type="checkbox"] {
-    accent-color: var(--vh-accent, #38bdf8);
+    accent-color: #38bdf8;
     width: 15px;
     height: 15px;
     cursor: pointer;
   }
 
   .vh-att-btn {
-    border: 1px solid var(--vh-border, #334155);
-    background: var(--vh-surface-alt, #273549);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    background: rgba(17, 24, 39, 0.85);
     color: var(--vh-text, #f1f5f9);
-    border-radius: 8px;
-    padding: 6px 10px;
-    min-width: 32px;
+    border-radius: 9px;
+    padding: 7px 11px;
+    min-width: 34px;
     font-size: 12px;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
     line-height: 1;
     cursor: pointer;
-    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
   }
 
-  .vh-att-btn:hover {
-    border-color: var(--vh-accent, #38bdf8);
-    background: rgba(56, 189, 248, 0.12);
-  }
-
-  .vh-att-btn.is-active {
-    border-color: var(--vh-accent, #38bdf8);
-    background: rgba(56, 189, 248, 0.18);
-    color: var(--vh-accent, #38bdf8);
-  }
-
-  .vh-att-input {
-    width: 68px;
-    padding: 5px 8px;
-    border-radius: 8px;
-    border: 1px solid var(--vh-border, #334155);
-    background: var(--vh-surface, #1e293b);
-    color: var(--vh-text, #f1f5f9);
-    font-size: 12px;
-    font-weight: 600;
-  }
-
-  .vh-att-input:focus {
-    outline: 2px solid rgba(56, 189, 248, 0.4);
-    border-color: var(--vh-accent, #38bdf8);
+  .vh-att-btn:hover:not(:disabled) {
+    border-color: rgba(56, 189, 248, 0.55);
+    background: rgba(56, 189, 248, 0.14);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.16);
   }
 
   .vh-att-list {
@@ -164,9 +154,9 @@ const ATTENDANCE_SHADOW_CSS = `
     font-weight: 700;
     padding: 4px 11px;
     border-radius: 999px;
-    background: rgba(74, 222, 128, 0.16);
-    color: var(--vh-success, #4ade80);
-    border: 1px solid rgba(74, 222, 128, 0.35);
+    background: rgba(34, 197, 94, 0.16);
+    color: #22c55e;
+    border: 1px solid rgba(34, 197, 94, 0.35);
     white-space: nowrap;
   }
 
@@ -180,13 +170,14 @@ const ATTENDANCE_SHADOW_CSS = `
     gap: 14px;
     padding: 14px 16px;
     border-radius: 12px;
-    border: 1px solid var(--vh-border, #334155);
-    background: var(--vh-bg, #0f172a);
-    transition: border-color 150ms ease;
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    background: #090d16;
+    transition: border-color 150ms ease, background-color 150ms ease;
   }
 
   .vh-att-row:hover {
-    border-color: rgba(56, 189, 248, 0.45);
+    border-color: rgba(56, 189, 248, 0.38);
+    background: rgba(17, 24, 39, 0.88);
   }
 
   .vh-att-main {
@@ -194,14 +185,14 @@ const ATTENDANCE_SHADOW_CSS = `
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 7px;
   }
 
   .vh-att-right {
     flex: 0 0 auto;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 14px;
   }
 
   @media (max-width: 720px) {
@@ -232,7 +223,7 @@ const ATTENDANCE_SHADOW_CSS = `
 
   .vh-ring-track {
     fill: none;
-    stroke: rgba(148, 163, 184, 0.22);
+    stroke: rgba(148, 163, 184, 0.18);
     stroke-width: 7;
   }
 
@@ -244,11 +235,7 @@ const ATTENDANCE_SHADOW_CSS = `
   }
 
   .vh-ring-progress.is-safe {
-    stroke: var(--vh-success, #4ade80);
-  }
-
-  .vh-ring-progress.is-borderline {
-    stroke: var(--vh-warning, #fbbf24);
+    stroke: #22c55e;
   }
 
   .vh-ring-progress.is-shortage {
@@ -271,14 +258,15 @@ const ATTENDANCE_SHADOW_CSS = `
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     min-width: 0;
   }
 
   .vh-att-course-name {
     font-weight: 700;
-    font-size: 13px;
+    font-size: 13.5px;
     line-height: 1.35;
+    color: #f8fafc;
     overflow-wrap: anywhere;
   }
 
@@ -286,14 +274,14 @@ const ATTENDANCE_SHADOW_CSS = `
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.04em;
-    padding: 2px 7px;
+    padding: 2px 8px;
     border-radius: 999px;
     text-transform: uppercase;
     white-space: nowrap;
   }
 
   .vh-kind-badge.kind-LAB {
-    background: rgba(16, 185, 129, 0.18);
+    background: rgba(16, 185, 129, 0.16);
     color: #34d399;
     border: 1px solid rgba(16, 185, 129, 0.32);
   }
@@ -302,7 +290,7 @@ const ATTENDANCE_SHADOW_CSS = `
   .vh-kind-badge.kind-PROJECT,
   .vh-kind-badge.kind-OTHER {
     background: rgba(56, 189, 248, 0.16);
-    color: #38bdf8;
+    color: #7dd3fc;
     border: 1px solid rgba(56, 189, 248, 0.3);
   }
 
@@ -315,12 +303,14 @@ const ATTENDANCE_SHADOW_CSS = `
 
   .vh-att-course-meta {
     color: var(--vh-text-muted, #94a3b8);
-    font-size: 11px;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
   }
 
   .vh-att-nums {
     font-weight: 700;
     font-size: 12px;
+    color: #e2e8f0;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -328,35 +318,22 @@ const ATTENDANCE_SHADOW_CSS = `
   .vh-att-badge {
     font-size: 11px;
     font-weight: 700;
-    padding: 4px 9px;
+    padding: 4px 10px;
     border-radius: 999px;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
 
-  .vh-att-badge.status-safe,
-  .vh-att-badge.status-exempt-nine-pointer {
-    background: rgba(74, 222, 128, 0.16);
-    color: var(--vh-success, #4ade80);
-    border: 1px solid rgba(74, 222, 128, 0.3);
+  .vh-att-badge.status-safe {
+    background: rgba(34, 197, 94, 0.16);
+    color: #22c55e;
+    border: 1px solid rgba(34, 197, 94, 0.35);
   }
 
-  .vh-att-badge.status-borderline {
-    background: rgba(251, 191, 36, 0.18);
-    color: var(--vh-warning, #fbbf24);
-    border: 1px solid rgba(251, 191, 36, 0.3);
-  }
-
-  .vh-att-badge.status-shortage,
-  .vh-att-badge.status-unreachable {
+  .vh-att-badge.status-shortage {
     background: rgba(239, 68, 68, 0.16);
     color: #ef4444;
     border: 1px solid rgba(239, 68, 68, 0.35);
-  }
-
-  .vh-att-badge.status-no-classes {
-    background: rgba(148, 163, 184, 0.16);
-    color: var(--vh-text-muted, #94a3b8);
-    border: 1px solid rgba(148, 163, 184, 0.25);
   }
 
   .vh-att-actions {
@@ -367,27 +344,22 @@ const ATTENDANCE_SHADOW_CSS = `
   }
 
   .vh-att-reset {
-    opacity: 0.48;
+    opacity: 0.45;
   }
 
   .vh-att-reset:not(:disabled) {
     opacity: 1;
     border-color: rgba(56, 189, 248, 0.5);
-    color: var(--vh-accent, #38bdf8);
+    color: #7dd3fc;
   }
 
   .vh-att-reset:disabled {
     cursor: default;
   }
 
-  .vh-att-reset:disabled:hover {
-    border-color: var(--vh-border, #334155);
-    background: var(--vh-surface-alt, #273549);
-  }
-
   .vh-att-delta {
     font-size: 11px;
-    color: var(--vh-accent, #38bdf8);
+    color: #7dd3fc;
     margin-left: 6px;
     font-weight: 600;
   }
@@ -401,21 +373,20 @@ interface CourseSimulation {
 const RING_RADIUS = 26;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
-function getRingToneClass(
+function getBinaryTone(
   result: AttendanceCalcResult,
-  targetPercent: number,
-): 'is-safe' | 'is-borderline' | 'is-shortage' {
-  if (
-    result.total === 0 ||
-    result.currentPercent + 1e-6 < 75 ||
-    result.currentPercent + 1e-6 < targetPercent
-  ) {
+  isNinePointer: boolean,
+): 'is-safe' | 'is-shortage' {
+  if (result.total === 0) {
     return 'is-shortage';
   }
-  if (Math.abs(result.currentPercent - targetPercent) < 1e-6) {
-    return 'is-borderline';
+  if (result.currentPercent + 1e-6 < LOCKED_TARGET_PERCENT) {
+    return 'is-shortage';
   }
-  return 'is-safe';
+  if (isNinePointer || result.meetsTarget) {
+    return 'is-safe';
+  }
+  return 'is-shortage';
 }
 
 function formatStatusLabel(
@@ -447,7 +418,7 @@ export interface AttendanceCalcPanelProps {
   settings: ExtensionSettings;
 }
 
-/** Interactive attendance planner rendered inside Shadow DOM above VTOP's attendance table. */
+/** Interactive attendance planner locked to 75% with binary green/red status and live simulation. */
 export function AttendanceCalcPanel({
   data,
   settings,
@@ -490,8 +461,7 @@ export function AttendanceCalcPanel({
         <div>
           <h2 className="vh-att-title">Attendance Calculator</h2>
           <p className="vh-att-sub">
-            {data.semesterLabel ?? 'Active Semester'} • Target{' '}
-            {settings.attendanceTargetPercent}%
+            {data.semesterLabel ?? 'Active Semester'} • Target {LOCKED_TARGET_PERCENT}%
           </p>
         </div>
 
@@ -507,38 +477,7 @@ export function AttendanceCalcPanel({
       </div>
 
       <div className="vh-att-toolbar" role="toolbar" aria-label="Attendance Target Controls">
-        <div className="vh-att-presets">
-          {[75, 80].map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              className={`vh-att-btn ${settings.attendanceTargetPercent === preset ? 'is-active' : ''}`}
-              onClick={() => {
-                void updateSettings({ attendanceTargetPercent: preset });
-              }}
-            >
-              {preset}%
-            </button>
-          ))}
-        </div>
-
-        <label className="vh-att-field">
-          <span>Custom %</span>
-          <input
-            aria-label="Custom Target Attendance %"
-            className="vh-att-input"
-            type="number"
-            min={1}
-            max={100}
-            value={settings.attendanceTargetPercent}
-            onInput={(e) => {
-              const value = Number((e.currentTarget as HTMLInputElement).value);
-              if (Number.isFinite(value)) {
-                void updateSettings({ attendanceTargetPercent: value });
-              }
-            }}
-          />
-        </label>
+        <span className="vh-att-target-badge">Target: {LOCKED_TARGET_PERCENT}%</span>
 
         <label className="vh-att-field">
           <input
@@ -567,7 +506,7 @@ export function AttendanceCalcPanel({
           const result = calculateAttendance({
             attended: course.attended,
             total: course.total,
-            targetPercent: settings.attendanceTargetPercent,
+            targetPercent: LOCKED_TARGET_PERCENT,
             sessionWeight: weight,
             isNinePointer: settings.isNinePointer,
             simulatedAttendCount: sim.attend,
@@ -576,10 +515,9 @@ export function AttendanceCalcPanel({
           const hasCourseSim = sim.attend > 0 || sim.skip > 0;
           const clampedPct = Math.min(100, Math.max(0, result.currentPercent));
           const dashOffset = RING_CIRCUMFERENCE * (1 - clampedPct / 100);
-          const ringTone = getRingToneClass(
-            result,
-            settings.attendanceTargetPercent,
-          );
+          const ringTone = getBinaryTone(result, settings.isNinePointer);
+          const pillToneClass =
+            ringTone === 'is-safe' ? 'status-safe' : 'status-shortage';
 
           return (
             <div
@@ -614,7 +552,7 @@ export function AttendanceCalcPanel({
                   </span>
 
                   {!settings.isNinePointer && (
-                    <span className={`vh-att-badge status-${result.status}`}>
+                    <span className={`vh-att-badge ${pillToneClass}`}>
                       {formatStatusLabel(result, weight)}
                     </span>
                   )}

@@ -5,7 +5,11 @@ import {
   createShadowRootUi,
   type ShadowRootContentScriptUi,
 } from 'wxt/utils/content-script-ui/shadow-root';
-import type { VitapAdapter, VtopNavTarget } from '../../adapters/vitap';
+import type {
+  VitapAdapter,
+  VtopNavTarget,
+  VtopPageKind,
+} from '../../adapters/vitap';
 import { setFeatureEnabled } from '../../core/storage/client';
 import type { ExtensionSettings } from '../../core/storage/schema';
 import { LogoutButton } from '../logout';
@@ -17,27 +21,65 @@ const QUICKLINKS_REPLACED_ATTR = 'data-vtop-helper-replaced';
 const QUICKBAR_LIGHT_CSS = `
 #vtopHeader > .container-fluid {
   display: flex !important;
-  flex-wrap: nowrap !important;
+  justify-content: flex-start !important;
   align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+  width: 100% !important;
 }
 
 #vtopHeader #vtopHeaderBarControl,
 #vtopHeaderBarControl {
   display: flex !important;
-  flex-wrap: nowrap !important;
-  align-items: center !important;
   justify-content: flex-start !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
   flex: 1 1 auto !important;
+  flex-basis: auto !important;
   min-width: 0 !important;
+  width: auto !important;
   gap: 6px !important;
+}
+
+#vtopHeader .justify-content-between {
+  justify-content: flex-start !important;
+}
+
+#vtopHeader > .container-fluid > .navbar-brand {
+  display: inline-flex !important;
+  align-items: center !important;
+  flex: 0 0 auto !important;
+  margin-left: 2px !important;
+  margin-right: 6px !important;
+}
+
+#vtopHeader > .container-fluid > .navbar-text {
+  display: inline-flex !important;
+  align-items: center !important;
+  flex: 0 0 auto !important;
+  margin-left: 2px !important;
+  margin-right: 2px !important;
+}
+
+#vtopHeader .navbar-text i,
+#vtopHeader .h4 {
+  margin-bottom: 0 !important;
+  line-height: 1 !important;
 }
 
 #vtopHeader #quickLinks,
 #vtopHeaderBarControl #quickLinks,
 #vtopHeader .d-inline-block#quickLinks,
-#vtopHeader #quickLinks[${QUICKLINKS_REPLACED_ATTR}="true"] {
+#vtopHeader #quickLinks[${QUICKLINKS_REPLACED_ATTR}="true"],
+#vtopHeader #vtopHeaderBarControl > strong.mx-auto:empty,
+#vtopHeader #vtopHeaderBarControl > .mx-auto:empty {
   display: none !important;
   visibility: hidden !important;
+}
+
+#vtopHeader #vtopHeaderBarControl > :not(vtop-helper-nav-actions):not(vtop-helper-nav-logout):not(.navbar-nav):not(vtop-helper-quick-bar) {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
 }
 
 #vtopHeader #vtopHeaderBarControl > vtop-helper-quick-bar,
@@ -48,17 +90,31 @@ vtop-helper-quick-bar {
   opacity: 1 !important;
   align-items: center !important;
   flex: 0 0 auto !important;
+  margin: 0 0 0 4px !important;
+}
+
+#vtopHeader #vtopHeaderBarControl > vtop-helper-nav-actions,
+#vtopHeader vtop-helper-nav-actions,
+vtop-helper-nav-actions {
+  display: inline-flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  align-items: center !important;
+  margin-left: auto !important;
+  margin-right: 4px !important;
+  flex: 0 0 auto !important;
 }
 
 #vtopHeader #vtopHeaderBarControl > .navbar-nav.ms-auto,
 #vtopHeader #vtopHeaderBarControl > ul.navbar-nav,
 #vtopHeader .navbar-nav.ms-auto {
-  margin-left: 12px !important;
-  margin-right: 0 !important;
+  margin-left: 4px !important;
+  margin-right: 4px !important;
   flex: 0 0 auto !important;
   display: flex !important;
   flex-direction: row !important;
   align-items: center !important;
+  gap: 6px !important;
 }
 
 #vtopHeader #vtopHeaderBarControl > vtop-helper-nav-logout,
@@ -67,13 +123,57 @@ vtop-helper-nav-logout {
   display: inline-flex !important;
   visibility: visible !important;
   align-items: center !important;
-  margin-left: auto !important;
+  margin-left: 2px !important;
   margin-right: 0 !important;
   flex: 0 0 auto !important;
 }
 `;
 
-const LOGOUT_PILL_SHADOW_CSS = `
+const ICON_BUTTON_BASE_CSS = `
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  .vh-nav-icon-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: rgba(241, 245, 249, 0.86);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease, transform 100ms ease;
+  }
+
+  .vh-nav-icon-btn:hover {
+    background: rgba(255, 255, 255, 0.11);
+    color: #ffffff;
+  }
+
+  .vh-nav-icon-btn:active {
+    transform: translateY(1px);
+  }
+
+  .vh-nav-icon-btn[aria-pressed="true"] {
+    background: rgba(56, 189, 248, 0.14);
+    color: #7dd3fc;
+  }
+
+  .vh-nav-icon-logout {
+    color: rgba(252, 165, 165, 0.9);
+  }
+
+  .vh-nav-icon-logout:hover {
+    background: rgba(248, 113, 113, 0.18);
+    color: #fecaca;
+  }
+`;
+
+const NAV_ACTIONS_SHADOW_CSS = `
   :host {
     display: inline-flex !important;
     visibility: visible !important;
@@ -83,38 +183,25 @@ const LOGOUT_PILL_SHADOW_CSS = `
     vertical-align: middle !important;
   }
 
-  *, *::before, *::after {
-    box-sizing: border-box;
-  }
+  ${ICON_BUTTON_BASE_CSS}
 
-  .vh-qbar-btn {
-    height: 26px;
-    padding: 0 10px;
-    border-radius: 999px;
-    border: 1px solid rgba(248, 113, 113, 0.55);
-    background: rgba(248, 113, 113, 0.16);
-    color: #fecaca;
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 1;
-    white-space: nowrap;
-    cursor: pointer;
+  .vh-nav-actions {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    transition: background-color 150ms ease, border-color 150ms ease, transform 100ms ease;
+    gap: 4px;
+  }
+`;
+
+const LOGOUT_ICON_SHADOW_CSS = `
+  :host {
+    display: inline-flex !important;
+    visibility: visible !important;
+    align-items: center !important;
+    flex: 0 0 auto !important;
+    vertical-align: middle !important;
   }
 
-  .vh-qbar-btn:hover {
-    border-color: #ef4444;
-    background: #dc2626;
-    color: #ffffff;
-  }
-
-  .vh-qbar-btn:active {
-    transform: translateY(1px);
-  }
+  ${ICON_BUTTON_BASE_CSS}
 `;
 
 const QUICKBAR_SHADOW_CSS = `
@@ -124,55 +211,54 @@ const QUICKBAR_SHADOW_CSS = `
     opacity: 1 !important;
     align-items: center !important;
     flex: 0 0 auto !important;
-    margin: 0 4px !important;
+    margin: 0 !important;
     box-sizing: border-box !important;
     vertical-align: middle !important;
   }
 
-  *, *::before, *::after {
-    box-sizing: border-box;
-  }
+  ${ICON_BUTTON_BASE_CSS}
 
   .vh-qbar {
     display: inline-flex;
     align-items: center;
     flex-wrap: nowrap;
     white-space: nowrap;
-    gap: 5px;
+    gap: 10px;
     padding: 0;
-    color: #f8fafc;
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    font-size: 11px;
+    color: rgba(241, 245, 249, 0.88);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+    font-size: 13.5px;
   }
 
   .vh-qbar-group {
     display: inline-flex;
     align-items: center;
     flex-wrap: nowrap;
-    gap: 4px;
+    gap: 2px;
   }
 
   .vh-qbar-btn {
-    height: 26px;
-    padding: 0 9px;
-    border-radius: 999px;
-    border: 1px solid var(--vh-nav-pill-border, rgba(255, 255, 255, 0.24));
-    background: var(--vh-nav-pill-bg, rgba(15, 23, 42, 0.28));
-    color: #f8fafc;
-    font-size: 11.5px;
-    font-weight: 600;
+    position: relative;
+    height: 34px;
+    padding: 0 11px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: rgba(241, 245, 249, 0.88);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
     line-height: 1;
     white-space: nowrap;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    transition: background-color 150ms ease, border-color 150ms ease, transform 100ms ease;
+    transition: background-color 150ms ease, color 150ms ease;
   }
 
   .vh-qbar-btn:hover {
-    border-color: #38bdf8;
-    background: rgba(56, 189, 248, 0.22);
+    background: rgba(255, 255, 255, 0.09);
     color: #ffffff;
   }
 
@@ -180,35 +266,31 @@ const QUICKBAR_SHADOW_CSS = `
     transform: translateY(1px);
   }
 
-  .vh-qbar-btn[aria-pressed="true"] {
-    border-color: #38bdf8;
-    background: rgba(56, 189, 248, 0.24);
+  .vh-qbar-btn.is-active,
+  .vh-qbar-btn[aria-current="page"] {
+    background: rgba(255, 255, 255, 0.08);
     color: #ffffff;
+    font-weight: 600;
   }
 
-  .vh-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
-    background: rgba(248, 250, 252, 0.45);
-    flex-shrink: 0;
-  }
-
-  .vh-qbar-btn[aria-pressed="true"] .vh-dot {
+  .vh-qbar-btn.is-active::after,
+  .vh-qbar-btn[aria-current="page"]::after {
+    content: '';
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 2px;
+    height: 2px;
+    border-radius: 2px;
     background: #38bdf8;
-    box-shadow: 0 0 6px rgba(56, 189, 248, 0.8);
   }
 
-  .vh-qbar-danger {
-    border-color: rgba(248, 113, 113, 0.55);
-    background: rgba(248, 113, 113, 0.14);
-    color: #fecaca;
-  }
-
-  .vh-qbar-danger:hover {
-    border-color: #ef4444;
-    background: #dc2626;
-    color: #ffffff;
+  .vh-qbar-right {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin-left: auto;
   }
 
   .vh-dropdown {
@@ -219,13 +301,14 @@ const QUICKBAR_SHADOW_CSS = `
     position: absolute;
     top: calc(100% + 6px);
     left: 0;
-    min-width: 148px;
+    min-width: 156px;
     padding: 6px;
     border-radius: 10px;
-    border: 1px solid var(--vh-border, #334155);
-    background: var(--vh-surface, #1e293b);
-    color: var(--vh-text, #f1f5f9);
-    box-shadow: 0 12px 28px rgba(2, 6, 23, 0.42);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    background: rgba(17, 24, 39, 0.96);
+    backdrop-filter: blur(16px);
+    color: #f1f5f9;
+    box-shadow: 0 14px 32px rgba(2, 6, 23, 0.5);
     display: flex;
     flex-direction: column;
     gap: 3px;
@@ -235,19 +318,20 @@ const QUICKBAR_SHADOW_CSS = `
   .vh-dropdown-item {
     border: 0;
     background: transparent;
-    color: var(--vh-text, #f1f5f9);
+    color: rgba(241, 245, 249, 0.9);
     text-align: left;
-    padding: 7px 10px;
-    border-radius: 8px;
-    font-size: 12px;
-    font-weight: 600;
+    padding: 8px 11px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
     cursor: pointer;
     transition: background-color 140ms ease, color 140ms ease;
   }
 
-  .vh-dropdown-item:hover {
-    background: var(--vh-surface-alt, #273549);
-    color: var(--vh-accent, #38bdf8);
+  .vh-dropdown-item:hover,
+  .vh-dropdown-item.is-active {
+    background: rgba(255, 255, 255, 0.09);
+    color: #ffffff;
   }
 `;
 
@@ -263,19 +347,134 @@ const OUTING_NAV_ITEMS: ReadonlyArray<{ label: string; target: VtopNavTarget }> 
   { label: 'General', target: 'outing-general' },
 ];
 
+function pageMatchesNavTarget(
+  activePage: VtopPageKind | undefined,
+  target: VtopNavTarget,
+): boolean {
+  if (!activePage) {
+    return false;
+  }
+  if (target === 'grades') {
+    return activePage === 'grade-history';
+  }
+  return activePage === target;
+}
+
+function ThemeModeIcon({ darkMode }: { darkMode: boolean }) {
+  if (darkMode) {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        width="17"
+        height="17"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2" />
+        <path d="M12 20v2" />
+        <path d="m4.93 4.93 1.41 1.41" />
+        <path d="m17.66 17.66 1.41 1.41" />
+        <path d="M2 12h2" />
+        <path d="M20 12h2" />
+        <path d="m6.34 17.66-1.41 1.41" />
+        <path d="m19.07 4.93-1.41 1.41" />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="17"
+      height="17"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+    </svg>
+  );
+}
+
+function PrivacyModeIcon({ privacyMode }: { privacyMode: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="17"
+      height="17"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" />
+      <circle cx="12" cy="12" r="2.5" />
+      {privacyMode && <line x1="4" y1="4" x2="20" y2="20" />}
+    </svg>
+  );
+}
+
+export function NavActionIcons({ settings }: { settings: ExtensionSettings }) {
+  const darkLabel = `Dark Mode: ${settings.features.darkMode ? 'On' : 'Off'}`;
+  const privacyLabel = `Privacy Mode: ${settings.features.privacyMode ? 'On' : 'Off'}`;
+
+  return (
+    <div className="vh-nav-actions" role="group" aria-label="Theme and Privacy Toggles">
+      <button
+        type="button"
+        className="vh-nav-icon-btn"
+        aria-pressed={settings.features.darkMode}
+        aria-label={darkLabel}
+        title={darkLabel}
+        onClick={() => {
+          void setFeatureEnabled('darkMode', !settings.features.darkMode);
+        }}
+      >
+        <ThemeModeIcon darkMode={settings.features.darkMode} />
+      </button>
+
+      <button
+        type="button"
+        className="vh-nav-icon-btn"
+        aria-pressed={settings.features.privacyMode}
+        aria-label={privacyLabel}
+        title={privacyLabel}
+        onClick={() => {
+          void setFeatureEnabled('privacyMode', !settings.features.privacyMode);
+        }}
+      >
+        <PrivacyModeIcon privacyMode={settings.features.privacyMode} />
+      </button>
+    </div>
+  );
+}
+
 export interface QuickBarProps {
   doc: Document;
   adapter: VitapAdapter;
   settings: ExtensionSettings;
+  showRightActions?: boolean;
   showLogout?: boolean;
+  activePage?: VtopPageKind;
 }
 
-/** Unified Quick-Access controls rendered inside VTOP's native #vtopHeader navbar via Shadow DOM. */
+/** Unified Quick-Access links and optional right icon toggles rendered inside VTOP's #vtopHeader navbar via Shadow DOM. */
 export function QuickBar({
   doc,
   adapter,
   settings,
+  showRightActions = true,
   showLogout = true,
+  activePage,
 }: QuickBarProps) {
   const [outingOpen, setOutingOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -316,83 +515,72 @@ export function QuickBar({
     adapter.triggerNav(doc, target);
   };
 
+  const isOutingActive =
+    activePage === 'outing-weekend' || activePage === 'outing-general';
+
   return (
     <nav className="vh-qbar" aria-label="VTOP Quick Access">
       <div className="vh-qbar-group">
-        {PRIMARY_NAV_ITEMS.map((item) => (
-          <button
-            key={item.target}
-            type="button"
-            className="vh-qbar-btn"
-            onClick={() => navigate(item.target)}
-          >
-            {item.label}
-          </button>
-        ))}
+        {PRIMARY_NAV_ITEMS.map((item) => {
+          const active = pageMatchesNavTarget(activePage, item.target);
+          return (
+            <button
+              key={item.target}
+              type="button"
+              className={`vh-qbar-btn ${active ? 'is-active' : ''}`}
+              aria-current={active ? 'page' : undefined}
+              onClick={() => navigate(item.target)}
+            >
+              {item.label}
+            </button>
+          );
+        })}
 
         <div className="vh-dropdown" ref={dropdownRef}>
           <button
             type="button"
-            className="vh-qbar-btn"
+            className={`vh-qbar-btn ${isOutingActive ? 'is-active' : ''}`}
             aria-haspopup="menu"
             aria-expanded={outingOpen}
+            aria-current={isOutingActive ? 'page' : undefined}
             onClick={() => setOutingOpen((prev) => !prev)}
           >
             Outing ▾
           </button>
           {outingOpen && (
             <div className="vh-dropdown-menu" role="menu">
-              {OUTING_NAV_ITEMS.map((item) => (
-                <button
-                  key={item.target}
-                  type="button"
-                  role="menuitem"
-                  className="vh-dropdown-item"
-                  onClick={() => navigate(item.target)}
-                >
-                  {item.label}
-                </button>
-              ))}
+              {OUTING_NAV_ITEMS.map((item) => {
+                const active = pageMatchesNavTarget(activePage, item.target);
+                return (
+                  <button
+                    key={item.target}
+                    type="button"
+                    role="menuitem"
+                    className={`vh-dropdown-item ${active ? 'is-active' : ''}`}
+                    onClick={() => navigate(item.target)}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
       </div>
 
-      <div className="vh-qbar-group">
-        <button
-          type="button"
-          className="vh-qbar-btn"
-          aria-pressed={settings.features.darkMode}
-          aria-label={`Dark Mode: ${settings.features.darkMode ? 'On' : 'Off'}`}
-          onClick={() => {
-            void setFeatureEnabled('darkMode', !settings.features.darkMode);
-          }}
-        >
-          <span className="vh-dot" aria-hidden="true" />
-          Dark
-        </button>
-
-        <button
-          type="button"
-          className="vh-qbar-btn"
-          aria-pressed={settings.features.privacyMode}
-          aria-label={`Privacy Mode: ${settings.features.privacyMode ? 'On' : 'Off'}`}
-          onClick={() => {
-            void setFeatureEnabled('privacyMode', !settings.features.privacyMode);
-          }}
-        >
-          <span className="vh-dot" aria-hidden="true" />
-          Privacy
-        </button>
-
-        {showLogout && settings.features.logout && (
-          <LogoutButton
-            doc={doc}
-            adapter={adapter}
-            className="vh-qbar-btn vh-qbar-danger"
-          />
-        )}
-      </div>
+      {(showRightActions || (showLogout && settings.features.logout)) && (
+        <div className="vh-qbar-right">
+          {showRightActions && <NavActionIcons settings={settings} />}
+          {showLogout && settings.features.logout && (
+            <LogoutButton
+              doc={doc}
+              adapter={adapter}
+              className="vh-nav-icon-btn vh-nav-icon-logout"
+              iconOnly
+            />
+          )}
+        </div>
+      )}
     </nav>
   );
 }
@@ -401,10 +589,32 @@ export interface QuickBarMountTarget {
   anchor: Element;
   append: 'first' | 'last' | 'before' | 'after';
   hiddenQuickLinksEl: HTMLElement | null;
+  profileNav: Element | null;
   rightLogoutAnchor: Element | null;
 }
 
-/** Resolve the native #vtopHeader control target so Quick-Access mounts directly in #vtopHeaderBarControl without anchoring to #quickLinks. */
+function isSpacerOrNonIconChild(child: Element): boolean {
+  const tag = child.tagName.toUpperCase();
+  if (tag === 'SCRIPT' || tag === 'STYLE') {
+    return true;
+  }
+  if (
+    child.classList.contains('mx-auto') ||
+    child.classList.contains('me-auto') ||
+    child.classList.contains('ms-auto')
+  ) {
+    return true;
+  }
+  if (tag === 'A' || tag === 'BUTTON') {
+    return false;
+  }
+  return (
+    (child.textContent ?? '').trim() === '' &&
+    !child.querySelector('a, button, i, svg, img')
+  );
+}
+
+/** Resolve the native #vtopHeader control target so flat nav links mount flush-left and icon actions flank the student profile on the right. */
 export function resolveQuickBarMountTarget(doc: Document): QuickBarMountTarget | null {
   const barControl = doc.querySelector('#vtopHeaderBarControl');
   if (barControl) {
@@ -429,6 +639,9 @@ export function resolveQuickBarMountTarget(doc: Document): QuickBarMountTarget |
       ) {
         continue;
       }
+      if (isSpacerOrNonIconChild(child)) {
+        continue;
+      }
       lastLeftIcon = child;
     }
 
@@ -437,15 +650,7 @@ export function resolveQuickBarMountTarget(doc: Document): QuickBarMountTarget |
         anchor: lastLeftIcon,
         append: 'after',
         hiddenQuickLinksEl,
-        rightLogoutAnchor,
-      };
-    }
-
-    if (profileNav instanceof HTMLElement && profileNav.parentElement === barControl) {
-      return {
-        anchor: profileNav,
-        append: 'before',
-        hiddenQuickLinksEl,
+        profileNav,
         rightLogoutAnchor,
       };
     }
@@ -454,6 +659,7 @@ export function resolveQuickBarMountTarget(doc: Document): QuickBarMountTarget |
       anchor: barControl,
       append: 'first',
       hiddenQuickLinksEl,
+      profileNav,
       rightLogoutAnchor,
     };
   }
@@ -464,6 +670,7 @@ export function resolveQuickBarMountTarget(doc: Document): QuickBarMountTarget |
       anchor: headerContainer,
       append: 'last',
       hiddenQuickLinksEl: null,
+      profileNav: null,
       rightLogoutAnchor: null,
     };
   }
@@ -472,11 +679,13 @@ export function resolveQuickBarMountTarget(doc: Document): QuickBarMountTarget |
 }
 
 function ensureQuickBarLightStyle(doc: Document): void {
-  if (
-    doc.querySelector(
-      `style[${QUICKBAR_LIGHT_DOM_STYLE_ATTR}="${QUICKBAR_LIGHT_DOM_STYLE_VAL}"]`,
-    )
-  ) {
+  const existing = doc.querySelector(
+    `style[${QUICKBAR_LIGHT_DOM_STYLE_ATTR}="${QUICKBAR_LIGHT_DOM_STYLE_VAL}"]`,
+  );
+  if (existing) {
+    if (existing.textContent !== QUICKBAR_LIGHT_CSS) {
+      existing.textContent = QUICKBAR_LIGHT_CSS;
+    }
     return;
   }
   const style = doc.createElement('style');
@@ -486,7 +695,7 @@ function ensureQuickBarLightStyle(doc: Document): void {
 }
 
 export interface QuickBarMountHandle {
-  update: (nextSettings: ExtensionSettings) => void;
+  update: (nextSettings: ExtensionSettings, nextActivePage?: VtopPageKind) => void;
   unmount: () => void;
   isConnected: () => boolean;
 }
@@ -497,18 +706,19 @@ const activeCleanupByDoc = new WeakMap<Document, () => void>();
 
 function removeStaleNavbarHosts(doc: Document): void {
   for (const stale of doc.querySelectorAll(
-    'vtop-helper-quick-bar, vtop-helper-nav-logout',
+    'vtop-helper-quick-bar, vtop-helper-nav-actions, vtop-helper-nav-logout',
   )) {
     stale.remove();
   }
 }
 
-/** Mount Quick-Access pills directly inside VTOP's #vtopHeader via Shadow DOM, deduplicated per Document. */
+/** Mount Quick-Access navbar links and right-side icon controls inside VTOP's #vtopHeader via Shadow DOM, deduplicated per Document. */
 export function mountQuickBar(
   ctx: ContentScriptContext,
   doc: Document,
   adapter: VitapAdapter,
   initialSettings: ExtensionSettings,
+  initialActivePage?: VtopPageKind,
 ): Promise<QuickBarMountHandle | null> {
   const token = (mountTokenByDoc.get(doc) ?? 0) + 1;
   mountTokenByDoc.set(doc, token);
@@ -533,13 +743,17 @@ export function mountQuickBar(
       }
 
       let latestSettings = initialSettings;
+      let latestPage = initialActivePage;
       let rootContainer: HTMLElement | null = null;
+      let actionsContainer: HTMLElement | null = null;
       let logoutContainer: HTMLElement | null = null;
       let hostEl: HTMLElement | null = null;
+      let actionsHostEl: HTMLElement | null = null;
       let logoutHostEl: HTMLElement | null = null;
       let unmounted = false;
 
-      const hasRightLogoutSlot = target.rightLogoutAnchor !== null;
+      const hasRightSlots =
+        target.profileNav !== null && target.rightLogoutAnchor !== null;
 
       const renderBar = () => {
         if (unmounted) {
@@ -551,10 +765,15 @@ export function mountQuickBar(
               doc={doc}
               adapter={adapter}
               settings={latestSettings}
-              showLogout={!hasRightLogoutSlot}
+              showRightActions={!hasRightSlots}
+              showLogout={!hasRightSlots}
+              activePage={latestPage}
             />,
             rootContainer,
           );
+        }
+        if (actionsContainer) {
+          render(<NavActionIcons settings={latestSettings} />, actionsContainer);
         }
         if (logoutContainer) {
           render(
@@ -562,7 +781,8 @@ export function mountQuickBar(
               <LogoutButton
                 doc={doc}
                 adapter={adapter}
-                className="vh-qbar-btn vh-qbar-danger"
+                className="vh-nav-icon-btn vh-nav-icon-logout"
+                iconOnly
               />
             ) : null,
             logoutContainer,
@@ -606,14 +826,45 @@ export function mountQuickBar(
 
       ui.mount();
 
+      let actionsUi: ShadowRootContentScriptUi<HTMLElement> | null = null;
       let logoutUi: ShadowRootContentScriptUi<HTMLElement> | null = null;
-      if (target.rightLogoutAnchor) {
+
+      if (hasRightSlots && target.profileNav && target.rightLogoutAnchor) {
+        actionsUi = await createShadowRootUi(ctx, {
+          name: 'vtop-helper-nav-actions',
+          position: 'inline',
+          anchor: target.profileNav,
+          append: 'before',
+          css: NAV_ACTIONS_SHADOW_CSS,
+          isolateEvents: true,
+          onMount(container, _shadow, shadowHost) {
+            shadowHost.dataset.vtopHelperHost = 'true';
+            actionsHostEl = shadowHost;
+            actionsContainer = container;
+            renderBar();
+            return container;
+          },
+          onRemove(container) {
+            if (container) {
+              render(null, container);
+            }
+            actionsContainer = null;
+            actionsHostEl = null;
+          },
+        });
+
+        if (ctx.isInvalid || mountTokenByDoc.get(doc) !== token) {
+          ui.remove();
+          return;
+        }
+        actionsUi.mount();
+
         logoutUi = await createShadowRootUi(ctx, {
           name: 'vtop-helper-nav-logout',
           position: 'inline',
           anchor: target.rightLogoutAnchor,
           append: 'last',
-          css: LOGOUT_PILL_SHADOW_CSS,
+          css: LOGOUT_ICON_SHADOW_CSS,
           isolateEvents: true,
           onMount(container, _shadow, shadowHost) {
             shadowHost.dataset.vtopHelperHost = 'true';
@@ -632,6 +883,7 @@ export function mountQuickBar(
         });
 
         if (ctx.isInvalid || mountTokenByDoc.get(doc) !== token) {
+          actionsUi.remove();
           ui.remove();
           return;
         }
@@ -644,6 +896,7 @@ export function mountQuickBar(
         }
         unmounted = true;
         logoutUi?.remove();
+        actionsUi?.remove();
         ui.remove();
         if (activeCleanupByDoc.get(doc) === unmount) {
           activeCleanupByDoc.delete(doc);
@@ -653,15 +906,20 @@ export function mountQuickBar(
       activeCleanupByDoc.set(doc, unmount);
 
       resultingHandle = {
-        update: (nextSettings) => {
+        update: (nextSettings, nextActivePage) => {
           latestSettings = nextSettings;
+          if (nextActivePage !== undefined) {
+            latestPage = nextActivePage;
+          }
           renderBar();
         },
         unmount,
         isConnected: () =>
           !unmounted &&
           (hostEl?.isConnected ?? false) &&
-          (!hasRightLogoutSlot || (logoutHostEl?.isConnected ?? false)),
+          (!hasRightSlots ||
+            ((actionsHostEl?.isConnected ?? false) &&
+              (logoutHostEl?.isConnected ?? false))),
       };
     });
 

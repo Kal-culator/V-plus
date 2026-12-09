@@ -49,6 +49,93 @@ const VALID_DAYS = new Set<TimetableDay>([
 ]);
 
 const TIME_PATTERN = /^\d{2}:\d{2}$/;
+const LAB_SLOT_NUM_PATTERN = /^L(\d+)$/i;
+
+function toMinutes(hhmm: string): number {
+  const [hStr, mStr] = hhmm.split(':');
+  return Number(hStr ?? '0') * 60 + Number(mStr ?? '0');
+}
+
+function areConsecutiveLabPair(prevSlot: string, nextSlot: string): boolean {
+  const prevTokens = prevSlot.split('+').map((s) => s.trim()).filter(Boolean);
+  const lastPrev = prevTokens[prevTokens.length - 1] ?? '';
+  const prevMatch = LAB_SLOT_NUM_PATTERN.exec(lastPrev);
+  const nextMatch = LAB_SLOT_NUM_PATTERN.exec(nextSlot.trim());
+  if (!prevMatch || !nextMatch) {
+    return false;
+  }
+  const prevNum = Number(prevMatch[1]);
+  const nextNum = Number(nextMatch[1]);
+  return prevNum % 2 === 1 && nextNum === prevNum + 1;
+}
+
+function canMergeLabSlots(prev: TimetableSlot, next: TimetableSlot): boolean {
+  if (
+    prev.courseType !== 'LAB' ||
+    next.courseType !== 'LAB' ||
+    prev.day !== next.day ||
+    prev.courseCode !== next.courseCode ||
+    prev.venue !== next.venue
+  ) {
+    return false;
+  }
+  const prevEnd = toMinutes(prev.endTime);
+  const nextStart = toMinutes(next.startTime);
+  if (nextStart < toMinutes(prev.startTime)) {
+    return false;
+  }
+  // Direct continuation (e.g. 08:50->08:50 or 10:40->10:41 across dummy :01/:41/:51 spacer columns)
+  if (Math.abs(nextStart - prevEnd) <= 1) {
+    return true;
+  }
+  // Consecutive odd+even lab pair (e.g. L3+L4, L9+L10, L25+L26) across spacer columns
+  return areConsecutiveLabPair(prev.slot, next.slot) && nextStart - prevEnd <= 15;
+}
+
+function findMatchingLabIndex(
+  slots: readonly TimetableSlot[],
+  target: TimetableSlot,
+): number {
+  for (let i = slots.length - 1; i >= 0; i--) {
+    const candidate = slots[i]!;
+    if (
+      candidate.courseType === 'LAB' &&
+      candidate.day === target.day &&
+      candidate.courseCode === target.courseCode &&
+      candidate.venue === target.venue
+    ) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function mergeConsecutiveLabSlots(slots: TimetableSlot[]): TimetableSlot[] {
+  const result: TimetableSlot[] = [];
+  for (const slot of slots) {
+    const prevIdx =
+      slot.courseType === 'LAB' ? findMatchingLabIndex(result, slot) : -1;
+    if (prevIdx !== -1 && canMergeLabSlots(result[prevIdx]!, slot)) {
+      const prev = result[prevIdx]!;
+      const mergedSlotName = prev.slot
+        .split('+')
+        .includes(slot.slot)
+        ? prev.slot
+        : `${prev.slot}+${slot.slot}`;
+      result[prevIdx] = {
+        ...prev,
+        slot: mergedSlotName,
+        endTime:
+          toMinutes(slot.endTime) >= toMinutes(prev.endTime)
+            ? slot.endTime
+            : prev.endTime,
+      };
+    } else {
+      result.push(slot);
+    }
+  }
+  return result;
+}
 
 function parseRegisteredCourses(doc: Document): {
   courses: ParsedTimetableCourse[];
@@ -284,7 +371,7 @@ export function parseTimetable(doc: Document): ParseTimetableResult {
       semesterLabel: parseSemesterLabel(doc, classNbrs),
       totalCredits,
       courses,
-      slots,
+      slots: mergeConsecutiveLabSlots(slots),
     },
   };
 }

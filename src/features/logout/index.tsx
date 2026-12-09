@@ -12,7 +12,7 @@ const LOGOUT_SHADOW_CSS = `
     right: 16px;
     bottom: 16px;
     z-index: 1060;
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
   }
 
   .vh-logout-pill {
@@ -20,39 +20,70 @@ const LOGOUT_SHADOW_CSS = `
     align-items: center;
     gap: 6px;
     padding: 8px 14px;
-    border-radius: 999px;
-    border: 1px solid var(--vh-danger, #f85149);
-    background: var(--vh-surface, #161b22);
-    color: var(--vh-danger, #f85149);
-    font-size: 12px;
-    font-weight: 700;
+    border-radius: 10px;
+    border: 1px solid rgba(248, 113, 113, 0.42);
+    background: rgba(17, 24, 39, 0.88);
+    backdrop-filter: blur(12px);
+    color: var(--vh-danger, #fca5a5);
+    font-size: 13px;
+    font-weight: 600;
     cursor: pointer;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 8px 24px rgba(2, 6, 23, 0.45);
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
   }
 
   .vh-logout-pill:hover {
-    background: var(--vh-danger, #f85149);
+    background: rgba(239, 68, 68, 0.22);
+    border-color: rgba(248, 113, 113, 0.7);
     color: #ffffff;
   }
 `;
+
+export function LogoutIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="17"
+      height="17"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <polyline points="16 17 21 12 16 7" />
+      <line x1="21" y1="12" x2="9" y2="12" />
+    </svg>
+  );
+}
 
 export interface LogoutButtonProps {
   doc: Document;
   adapter: VitapAdapter;
   className?: string;
+  iconOnly?: boolean;
 }
 
 /** Shared button component safely invoking VTOP's native logout form/button. */
-export function LogoutButton({ doc, adapter, className }: LogoutButtonProps) {
+export function LogoutButton({
+  doc,
+  adapter,
+  className,
+  iconOnly = false,
+}: LogoutButtonProps) {
   return (
     <button
       type="button"
       className={className ?? 'vh-btn vh-btn-danger'}
+      aria-label="Logout"
+      title="Logout"
       onClick={() => {
         adapter.triggerLogout(doc);
       }}
     >
-      Logout
+      {iconOnly ? <LogoutIcon /> : 'Logout'}
     </button>
   );
 }

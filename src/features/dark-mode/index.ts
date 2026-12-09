@@ -2,27 +2,282 @@ import { DARK_THEME_CSS } from './themeCss';
 
 const DARK_STYLE_ATTR = 'data-vtop-helper-style';
 const DARK_STYLE_VALUE = 'dark';
+const DARK_SURFACE_ATTR = 'data-vtop-dark-surface';
+const DARK_TEXT_ATTR = 'data-vtop-dark-text';
+
+const SANITIZE_SCOPE_SELECTOR =
+  '#core-container, #b3wrapper, #b5wrapper, #page-wrapper, #b5-pagewrapper, #main-section';
+const OWN_HOST_SELECTOR =
+  'svg, vtop-helper-quick-bar, vtop-helper-nav-actions, vtop-helper-nav-logout, vtop-helper-timetable, vtop-helper-attendance-calc, vtop-helper-cgpa-calc, vtop-helper-logout, [data-vtop-helper-host="true"]';
+
+const SKIP_TAGS = new Set([
+  'IMG',
+  'SVG',
+  'CANVAS',
+  'SCRIPT',
+  'STYLE',
+  'LINK',
+  'NOSCRIPT',
+  'VIDEO',
+  'IFRAME',
+  'BR',
+  'HR',
+]);
+
+const TABLE_CELL_TAGS = new Set(['TD', 'TH', 'TR']);
+const TEXT_ELEMENT_TAGS = new Set([
+  'LABEL',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'LEGEND',
+  'CAPTION',
+  'TH',
+  'TD',
+  'DT',
+  'DD',
+  'P',
+  'SPAN',
+  'B',
+  'STRONG',
+  'FONT',
+  'A',
+  'LI',
+]);
+
+interface RgbaColor {
+  r: number;
+  g: number;
+  b: number;
+  a: number;
+}
+
+function parseCssColor(raw: string): RgbaColor | null {
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed || trimmed === 'transparent') {
+    return { r: 0, g: 0, b: 0, a: 0 };
+  }
+  const match =
+    /^rgba?\(\s*([0-9.]+)[,\s]+([0-9.]+)[,\s]+([0-9.]+)(?:\s*[,/]\s*([0-9.]+%?))?\s*\)$/.exec(
+      trimmed,
+    );
+  if (!match) {
+    return null;
+  }
+  const r = Math.min(255, Math.max(0, Number(match[1])));
+  const g = Math.min(255, Math.max(0, Number(match[2])));
+  const b = Math.min(255, Math.max(0, Number(match[3])));
+  let a = 1;
+  if (match[4] !== undefined) {
+    a = match[4].endsWith('%')
+      ? Number(match[4].slice(0, -1)) / 100
+      : Number(match[4]);
+  }
+  if (![r, g, b, a].every(Number.isFinite)) {
+    return null;
+  }
+  return { r, g, b, a };
+}
+
+function perceivedLuminance(color: RgbaColor): number {
+  return (0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b) / 255;
+}
+
+function srgbToLinear(channel255: number): number {
+  const c = channel255 / 255;
+  return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+}
+
+function relativeLuminance(color: RgbaColor): number {
+  return (
+    0.2126 * srgbToLinear(color.r) +
+    0.7152 * srgbToLinear(color.g) +
+    0.0722 * srgbToLinear(color.b)
+  );
+}
+
+function colorSpread(color: RgbaColor): number {
+  return Math.max(color.r, color.g, color.b) - Math.min(color.r, color.g, color.b);
+}
+
+function isAchromaticLightBackground(color: RgbaColor | null): boolean {
+  if (!color || color.a <= 0.5) {
+    return false;
+  }
+  return perceivedLuminance(color) > 0.62 && colorSpread(color) < 40;
+}
+
+function isLowLuminanceDarkText(color: RgbaColor | null): boolean {
+  if (!color || color.a <= 0.2) {
+    return false;
+  }
+  const lum = relativeLuminance(color);
+  if (lum >= 0.35) {
+    return false;
+  }
+  // Preserve vibrant mid-luminance accent text (e.g., #fb7185 status labels)
+  if (lum >= 0.25 && colorSpread(color) >= 60) {
+    return false;
+  }
+  return true;
+}
+
+function hasCheckableText(el: HTMLElement): boolean {
+  for (const child of el.childNodes) {
+    if (child.nodeType === 3 && (child.textContent?.trim() ?? '') !== '') {
+      return true;
+    }
+  }
+  return (
+    TEXT_ELEMENT_TAGS.has(el.tagName.toUpperCase()) &&
+    (el.textContent?.trim() ?? '') !== ''
+  );
+}
+
+function shouldSkipElement(el: Element): boolean {
+  const tag = el.tagName.toUpperCase();
+  if (SKIP_TAGS.has(tag) || /^VTOP-HELPER-/i.test(tag)) {
+    return true;
+  }
+  if (el.closest(OWN_HOST_SELECTOR) !== null) {
+    return true;
+  }
+  if (
+    el.hasAttribute('data-vtop-privacy-eye') ||
+    el.hasAttribute('data-vtop-privacy-toggle-all') ||
+    el.hasAttribute('data-vtop-privacy-course-toggle')
+  ) {
+    return true;
+  }
+  if (tag === 'TD' && el.matches('#timeTableStyle td[bgcolor="#CCFF33" i]')) {
+    return true;
+  }
+  return false;
+}
 
 function ensureStyleElement(doc: Document, attrValue: string, cssText: string): void {
+  const targetParent = doc.body ?? doc.head ?? doc.documentElement;
+  if (!targetParent) {
+    return;
+  }
   const existing = doc.querySelector(`style[${DARK_STYLE_ATTR}="${attrValue}"]`);
   if (existing) {
+    if (existing.textContent !== cssText) {
+      existing.textContent = cssText;
+    }
+    if (existing.parentElement !== targetParent || targetParent.lastElementChild !== existing) {
+      targetParent.appendChild(existing);
+    }
     return;
   }
   const style = doc.createElement('style');
   style.setAttribute(DARK_STYLE_ATTR, attrValue);
   style.textContent = cssText;
-  (doc.head ?? doc.documentElement).appendChild(style);
+  targetParent.appendChild(style);
+}
+
+function isHtmlElement(el: Element, win: Window): el is HTMLElement {
+  const winCtor = (win as Window & { HTMLElement?: typeof HTMLElement }).HTMLElement;
+  return (
+    (winCtor !== undefined && el instanceof winCtor) ||
+    (typeof HTMLElement !== 'undefined' && el instanceof HTMLElement)
+  );
 }
 
 /**
- * Inject scoped dark-mode CSS custom properties and toggle html[data-vtop-dark].
+ * Runtime computed-style sanitizer for AJAX-injected VTOP fragments whose inline
+ * or local <style> tags evade static CSS overrides. Safe and idempotent inside router.suppress().
+ */
+export function sanitizeDarkModeDom(doc: Document): void {
+  const win = doc.defaultView ?? (typeof window !== 'undefined' ? window : null);
+  if (!win || !doc.body || doc.documentElement.dataset.vtopDark !== 'true') {
+    return;
+  }
+
+  const roots = doc.querySelectorAll(SANITIZE_SCOPE_SELECTOR);
+  if (roots.length === 0) {
+    return;
+  }
+
+  const candidates = new Set<HTMLElement>();
+  for (const root of roots) {
+    if (isHtmlElement(root, win)) {
+      candidates.add(root);
+    }
+    for (const desc of root.querySelectorAll('*')) {
+      if (isHtmlElement(desc, win)) {
+        candidates.add(desc);
+      }
+    }
+  }
+
+  for (const el of candidates) {
+    if (shouldSkipElement(el)) {
+      continue;
+    }
+
+    const tag = el.tagName.toUpperCase();
+    const isCheckboxOrRadio =
+      tag === 'INPUT' &&
+      /^(checkbox|radio)$/i.test(el.getAttribute('type') ?? '');
+    if (isCheckboxOrRadio) {
+      continue;
+    }
+
+    const computed = win.getComputedStyle(el);
+    const bgColor = parseCssColor(computed.backgroundColor);
+
+    if (!el.hasAttribute(DARK_SURFACE_ATTR) && isAchromaticLightBackground(bgColor)) {
+      el.setAttribute(
+        DARK_SURFACE_ATTR,
+        TABLE_CELL_TAGS.has(tag) ? 'cell' : 'elevated',
+      );
+    }
+
+    // Do not force light text onto elements that intentionally kept a bright colored background.
+    const keptBrightBg =
+      !el.hasAttribute(DARK_SURFACE_ATTR) &&
+      bgColor !== null &&
+      bgColor.a > 0.5 &&
+      perceivedLuminance(bgColor) > 0.55;
+
+    if (
+      !keptBrightBg &&
+      !el.hasAttribute(DARK_TEXT_ATTR) &&
+      hasCheckableText(el)
+    ) {
+      const fgColor = parseCssColor(computed.color);
+      if (isLowLuminanceDarkText(fgColor)) {
+        el.setAttribute(DARK_TEXT_ATTR, 'light');
+      }
+    }
+  }
+}
+
+export function clearDarkModeDomAttributes(doc: Document): void {
+  for (const el of doc.querySelectorAll(
+    `[${DARK_SURFACE_ATTR}], [${DARK_TEXT_ATTR}]`,
+  )) {
+    el.removeAttribute(DARK_SURFACE_ATTR);
+    el.removeAttribute(DARK_TEXT_ATTR);
+  }
+}
+
+/**
+ * Inject scoped dark-mode CSS custom properties, toggle html[data-vtop-dark],
+ * and run the computed-style DOM sanitizer (or clean up when disabled).
  * Safe to invoke at document_start before <body> exists.
  */
 export function applyDarkMode(doc: Document, enabled: boolean): void {
   ensureStyleElement(doc, DARK_STYLE_VALUE, DARK_THEME_CSS);
   if (enabled) {
     doc.documentElement.dataset.vtopDark = 'true';
+    sanitizeDarkModeDom(doc);
   } else {
     delete doc.documentElement.dataset.vtopDark;
+    clearDarkModeDomAttributes(doc);
   }
 }

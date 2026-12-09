@@ -10,41 +10,61 @@ export const DARK_THEME_CSS = `:root {
   --vh-success: #16a34a;
   --vh-warning: #d97706;
   --vh-danger: #dc2626;
-  --vh-nav-pill-bg: rgba(15, 23, 42, 0.28);
-  --vh-nav-pill-border: rgba(255, 255, 255, 0.24);
+  --vh-nav-pill-bg: rgba(17, 24, 39, 0.72);
+  --vh-nav-pill-border: rgba(148, 163, 184, 0.22);
 }
 
 html[data-vtop-dark="true"] {
   color-scheme: dark;
-  --vh-bg: #0f172a;
-  --vh-surface: #1e293b;
-  --vh-surface-alt: #273549;
-  --vh-surface-stripe: #162032;
-  --vh-border: #334155;
+  --vh-bg: #090d16;
+  --vh-surface: #111827;
+  --vh-surface-alt: #1e293b;
+  --vh-surface-stripe: #0d1320;
+  --vh-glass: rgba(17, 24, 39, 0.78);
+  --vh-hover: rgba(148, 163, 184, 0.08);
+  --vh-border: rgba(148, 163, 184, 0.14);
   --vh-text: #f1f5f9;
   --vh-text-muted: #94a3b8;
   --vh-accent: #38bdf8;
-  --vh-accent-contrast: #0f172a;
-  --vh-success: #4ade80;
+  --vh-accent-contrast: #090d16;
+  --vh-success: #22c55e;
   --vh-warning: #fbbf24;
   --vh-danger: #fb7185;
-  --vh-nav-pill-bg: rgba(15, 23, 42, 0.55);
-  --vh-nav-pill-border: #334155;
-  --bs-body-bg: #0f172a;
+  --vh-nav-pill-bg: rgba(17, 24, 39, 0.72);
+  --vh-nav-pill-border: rgba(148, 163, 184, 0.22);
+  --bs-body-bg: #090d16;
   --bs-body-color: #f1f5f9;
+  --bs-white: #111827;
+  --bs-light: #1e293b;
+  --bs-secondary-bg: #111827;
   --bs-tertiary-bg: #1e293b;
-  --bs-border-color: #334155;
-  --bs-table-bg: #1e293b;
-  --bs-table-striped-bg: #162032;
-  --bs-table-hover-bg: #273549;
-  --bs-table-active-bg: #273549;
+  --bs-light-bg-subtle: #1e293b;
+  --bs-border-color: rgba(148, 163, 184, 0.14);
+  --bs-card-bg: #111827;
+  --bs-card-cap-bg: #161f30;
+  --bs-card-color: #f1f5f9;
+  --bs-card-border-color: rgba(148, 163, 184, 0.16);
+  --bs-list-group-bg: #111827;
+  --bs-list-group-color: #f1f5f9;
+  --bs-list-group-border-color: rgba(148, 163, 184, 0.14);
+  --bs-modal-bg: #111827;
+  --bs-modal-color: #f1f5f9;
+  --bs-dropdown-bg: rgba(17, 24, 39, 0.94);
+  --bs-dropdown-color: #f1f5f9;
+  --bs-dropdown-link-color: #f1f5f9;
+  --bs-dropdown-link-hover-bg: rgba(148, 163, 184, 0.08);
+  --bs-table-bg: #111827;
+  --bs-table-striped-bg: #0d1320;
+  --bs-table-hover-bg: rgba(148, 163, 184, 0.08);
+  --bs-table-active-bg: rgba(148, 163, 184, 0.12);
   --bs-table-color: #f1f5f9;
   --bs-table-striped-color: #f1f5f9;
   --bs-table-hover-color: #f1f5f9;
   --bs-table-active-color: #f1f5f9;
-  --bs-table-border-color: #334155;
+  --bs-table-border-color: rgba(148, 163, 184, 0.14);
   background-color: var(--vh-bg) !important;
   color: var(--vh-text) !important;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
 }
 
 html[data-vtop-dark="true"] body,
@@ -73,24 +93,43 @@ html[data-vtop-dark="true"] .fixed-bottom {
   color: var(--vh-text) !important;
 }
 
-/* Seamless #vtopHeader & sidebar shell */
+/* Frosted translucent glass #vtopHeader */
 html[data-vtop-dark="true"] #vtopHeader,
 html[data-vtop-dark="true"] #vtopHeader.bg-light,
+html[data-vtop-dark="true"] #vtopHeader.navbar-light,
+html[data-vtop-dark="true"] #vtopHeader.headerBackgroundColor,
 html[data-vtop-dark="true"] .navbar,
 html[data-vtop-dark="true"] .navbar-default,
 html[data-vtop-dark="true"] .navbar-static-top,
 html[data-vtop-dark="true"] .headerBackgroundColor,
 html[data-vtop-dark="true"] header {
-  background: var(--vh-surface) !important;
+  background: rgba(9, 13, 22, 0.78) !important;
+  background-color: rgba(9, 13, 22, 0.78) !important;
   background-image: none !important;
-  border-bottom: 1px solid var(--vh-border) !important;
+  backdrop-filter: blur(16px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16) !important;
   color: var(--vh-text) !important;
 }
 
 html[data-vtop-dark="true"] #vtopHeader {
-  box-shadow: 0 4px 18px rgba(2, 6, 23, 0.45) !important;
+  box-shadow: 0 8px 32px rgba(2, 6, 23, 0.48) !important;
+  padding-top: 6px !important;
+  padding-bottom: 6px !important;
 }
 
+html[data-vtop-dark="true"] #vtopHeader .dropdown-menu,
+html[data-vtop-dark="true"] #vtopHeader .headerBackgroundColor.dropdownMenuBoxWidth {
+  background: rgba(17, 24, 39, 0.94) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border: 1px solid rgba(148, 163, 184, 0.16) !important;
+  border-radius: 12px !important;
+  padding: 8px !important;
+  box-shadow: 0 16px 36px rgba(2, 6, 23, 0.55) !important;
+}
+
+/* Futuristic dark glass sidebar & flyout navigation rail */
 html[data-vtop-dark="true"] .sidebar,
 html[data-vtop-dark="true"] #sidePanel,
 html[data-vtop-dark="true"] .btnBarColor,
@@ -98,8 +137,30 @@ html[data-vtop-dark="true"] #expandedSideBar,
 html[data-vtop-dark="true"] .offcanvas,
 html[data-vtop-dark="true"] .offcanvas-body,
 html[data-vtop-dark="true"] aside {
-  background-color: var(--vh-surface) !important;
-  border-color: var(--vh-border) !important;
+  background-color: rgba(11, 17, 32, 0.92) !important;
+  background-image: none !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border-color: rgba(148, 163, 184, 0.14) !important;
+  color: var(--vh-text) !important;
+}
+
+html[data-vtop-dark="true"] #sidePanel,
+html[data-vtop-dark="true"] #expandedSideBar {
+  border-right: 1px solid rgba(148, 163, 184, 0.14) !important;
+}
+
+html[data-vtop-dark="true"] .SideBarMenuDropDown,
+html[data-vtop-dark="true"] .dropdown-menu,
+html[data-vtop-dark="true"] .list-group {
+  background-color: rgba(17, 24, 39, 0.94) !important;
+  background-image: none !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border: 1px solid rgba(148, 163, 184, 0.16) !important;
+  border-radius: 12px !important;
+  padding: 6px !important;
+  box-shadow: 0 16px 36px rgba(2, 6, 23, 0.48) !important;
   color: var(--vh-text) !important;
 }
 
@@ -109,9 +170,58 @@ html[data-vtop-dark="true"] .accordion-button,
 html[data-vtop-dark="true"] .accordion-button:not(.collapsed) {
   background-color: transparent !important;
   color: var(--vh-text) !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  transition: background-color 150ms ease, color 150ms ease !important;
 }
 
-/* Cards, Bootstrap 5 surfaces, modals, list groups & white container overrides */
+html[data-vtop-dark="true"] .SideBarMenuBtn:hover,
+html[data-vtop-dark="true"] .accordion-button:hover {
+  background-color: var(--vh-hover) !important;
+  color: #7dd3fc !important;
+}
+
+html[data-vtop-dark="true"] #sidePanel .dropdown-item,
+html[data-vtop-dark="true"] #expandedSideBar .dropdown-item,
+html[data-vtop-dark="true"] #expandedSideBar a.systemMainMenu,
+html[data-vtop-dark="true"] #sidePanel a.systemBtnMenu,
+html[data-vtop-dark="true"] .SideBarMenuDropDown .dropdown-item,
+html[data-vtop-dark="true"] .dropdown-menu .dropdown-item,
+html[data-vtop-dark="true"] .nav .nav-link,
+html[data-vtop-dark="true"] .list-group .list-group-item {
+  border-radius: 8px !important;
+  padding: 8px 12px !important;
+  margin: 2px 0 !important;
+  border-color: rgba(148, 163, 184, 0.12) !important;
+  color: #e2e8f0 !important;
+  background-color: transparent !important;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease !important;
+}
+
+html[data-vtop-dark="true"] #sidePanel .dropdown-item:hover,
+html[data-vtop-dark="true"] #expandedSideBar .dropdown-item:hover,
+html[data-vtop-dark="true"] #expandedSideBar a.systemMainMenu:hover,
+html[data-vtop-dark="true"] #sidePanel a.systemBtnMenu:hover,
+html[data-vtop-dark="true"] .SideBarMenuDropDown .dropdown-item:hover,
+html[data-vtop-dark="true"] .dropdown-menu .dropdown-item:hover,
+html[data-vtop-dark="true"] .dropdown-menu > li > a:hover,
+html[data-vtop-dark="true"] .nav .nav-link:hover,
+html[data-vtop-dark="true"] .list-group .list-group-item:hover {
+  background-color: var(--vh-hover) !important;
+  color: #7dd3fc !important;
+  box-shadow: inset 3px 0 0 #38bdf8 !important;
+}
+
+html[data-vtop-dark="true"] .nav-link.active,
+html[data-vtop-dark="true"] .nav-pills .nav-link.active,
+html[data-vtop-dark="true"] .list-group-item.active {
+  background-color: rgba(56, 189, 248, 0.16) !important;
+  border-color: rgba(56, 189, 248, 0.35) !important;
+  color: #f8fafc !important;
+  box-shadow: inset 3px 0 0 #38bdf8 !important;
+}
+
+/* Cards, Bootstrap 5 surfaces, modals, list groups & Hostel Leave Outings cards */
 html[data-vtop-dark="true"] .card,
 html[data-vtop-dark="true"] .card-body,
 html[data-vtop-dark="true"] .card-footer,
@@ -132,10 +242,9 @@ html[data-vtop-dark="true"] .tab-content,
 html[data-vtop-dark="true"] .tab-pane,
 html[data-vtop-dark="true"] .accordion-item,
 html[data-vtop-dark="true"] .accordion-body,
-html[data-vtop-dark="true"] .SideBarMenuDropDown,
-html[data-vtop-dark="true"] .dropdown-menu,
 html[data-vtop-dark="true"] .bg-white,
 html[data-vtop-dark="true"] .bg-light,
+html[data-vtop-dark="true"] .bg-light-subtle,
 html[data-vtop-dark="true"] .bg-body,
 html[data-vtop-dark="true"] .bg-body-tertiary,
 html[data-vtop-dark="true"] .bg-body-secondary,
@@ -154,11 +263,30 @@ html[data-vtop-dark="true"] .callout,
 html[data-vtop-dark="true"] .callout-info,
 html[data-vtop-dark="true"] .callout-warning,
 html[data-vtop-dark="true"] .note-box,
-html[data-vtop-dark="true"] #core-container .card[class*="bg-"] {
+html[data-vtop-dark="true"] #core-container .card,
+html[data-vtop-dark="true"] #core-container .card-body,
+html[data-vtop-dark="true"] #core-container .card-footer,
+html[data-vtop-dark="true"] #core-container .card[class*="bg-"],
+html[data-vtop-dark="true"] #core-container [class*="bg-white"],
+html[data-vtop-dark="true"] #core-container [class*="bg-light"] {
   background-color: var(--vh-surface) !important;
   background-image: none !important;
   border-color: var(--vh-border) !important;
   color: var(--vh-text) !important;
+}
+
+html[data-vtop-dark="true"] #core-container .card,
+html[data-vtop-dark="true"] #core-container .box,
+html[data-vtop-dark="true"] #core-container .panel,
+html[data-vtop-dark="true"] #core-container .modal-content {
+  border-radius: 14px !important;
+  border: 1px solid rgba(148, 163, 184, 0.15) !important;
+  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.34) !important;
+}
+
+html[data-vtop-dark="true"] #core-container .card-body,
+html[data-vtop-dark="true"] #core-container .card-footer {
+  border-radius: 0 0 14px 14px !important;
 }
 
 html[data-vtop-dark="true"] .alert-info,
@@ -172,6 +300,26 @@ html[data-vtop-dark="true"] .callout-warning {
   border-left: 3px solid #fbbf24 !important;
 }
 
+/* Credits banner (Timetable) & status strips */
+html[data-vtop-dark="true"] #core-container .tt-credits,
+html[data-vtop-dark="true"] .tt-credits {
+  background: rgba(56, 189, 248, 0.12) !important;
+  background-color: rgba(56, 189, 248, 0.12) !important;
+  background-image: none !important;
+  color: #38bdf8 !important;
+  border: 1px solid rgba(56, 189, 248, 0.28) !important;
+  border-radius: 10px !important;
+  padding: 10px 16px !important;
+  margin: 10px 0 14px !important;
+  font-weight: 600 !important;
+}
+
+html[data-vtop-dark="true"] .tt-credits b,
+html[data-vtop-dark="true"] .tt-credits strong {
+  color: #f8fafc !important;
+  font-variant-numeric: tabular-nums;
+}
+
 html[data-vtop-dark="true"] .card-header,
 html[data-vtop-dark="true"] .panel-heading,
 html[data-vtop-dark="true"] .modal-header,
@@ -179,60 +327,103 @@ html[data-vtop-dark="true"] .modal-footer,
 html[data-vtop-dark="true"] .menuHeaderColor,
 html[data-vtop-dark="true"] .offcanvas-header,
 html[data-vtop-dark="true"] .box-header {
-  background-color: var(--vh-surface-alt) !important;
+  background-color: #161f30 !important;
   background-image: none !important;
   border-color: var(--vh-border) !important;
   color: var(--vh-text) !important;
 }
 
-/* Override inline white, off-white, silver, and light-grey backgrounds inside VTOP pages */
-html[data-vtop-dark="true"] #core-container [style*="background-color: white"],
-html[data-vtop-dark="true"] #core-container [style*="background-color:white"],
-html[data-vtop-dark="true"] #core-container [style*="background: white"],
-html[data-vtop-dark="true"] #core-container [style*="background:white"],
-html[data-vtop-dark="true"] #core-container [style*="background-color: lightgrey"],
-html[data-vtop-dark="true"] #core-container [style*="background-color:lightgrey"],
-html[data-vtop-dark="true"] #core-container [style*="background: lightgrey"],
-html[data-vtop-dark="true"] #core-container [style*="background:lightgrey"],
-html[data-vtop-dark="true"] #core-container [style*="background-color: lightgray"],
-html[data-vtop-dark="true"] #core-container [style*="background-color:lightgray"],
-html[data-vtop-dark="true"] #core-container [style*="background: lightgray"],
-html[data-vtop-dark="true"] #core-container [style*="background:lightgray"],
-html[data-vtop-dark="true"] #core-container [style*="background-color: silver"],
-html[data-vtop-dark="true"] #core-container [style*="background: silver"],
-html[data-vtop-dark="true"] #core-container [style*="background-color: gainsboro"],
-html[data-vtop-dark="true"] #core-container [style*="background-color: whitesmoke"],
-html[data-vtop-dark="true"] #core-container [style*="background-color: aliceblue"],
-html[data-vtop-dark="true"] #core-container [style*="background-color: #fff"],
-html[data-vtop-dark="true"] #core-container [style*="background-color:#fff"],
-html[data-vtop-dark="true"] #core-container [style*="background: #fff"],
-html[data-vtop-dark="true"] #core-container [style*="background:#fff"],
-html[data-vtop-dark="true"] #core-container [style*="background-color: rgb(2"],
-html[data-vtop-dark="true"] #core-container [style*="background-color:rgb(2"],
-html[data-vtop-dark="true"] #core-container [style*="background: rgb(2"],
-html[data-vtop-dark="true"] #core-container [style*="background:rgb(2"],
-html[data-vtop-dark="true"] #core-container [style*="background-color: #c"],
-html[data-vtop-dark="true"] #core-container [style*="background-color:#c"],
-html[data-vtop-dark="true"] #core-container [style*="background: #c"],
-html[data-vtop-dark="true"] #core-container [style*="background:#c"],
-html[data-vtop-dark="true"] #core-container [style*="background-color: #d"],
-html[data-vtop-dark="true"] #core-container [style*="background-color:#d"],
-html[data-vtop-dark="true"] #core-container [style*="background: #d"],
-html[data-vtop-dark="true"] #core-container [style*="background:#d"],
-html[data-vtop-dark="true"] #core-container [style*="background-color: #e"],
-html[data-vtop-dark="true"] #core-container [style*="background-color:#e"],
-html[data-vtop-dark="true"] #core-container [style*="background: #e"],
-html[data-vtop-dark="true"] #core-container [style*="background:#e"],
-html[data-vtop-dark="true"] #core-container [style*="background-color: #f"],
-html[data-vtop-dark="true"] #core-container [style*="background-color:#f"],
-html[data-vtop-dark="true"] #core-container [style*="background: #f"],
-html[data-vtop-dark="true"] #core-container [style*="background:#f"] {
+/* Keep colorful top icon headers on Hostel Leave Outings tasteful */
+html[data-vtop-dark="true"] #core-container .card-header.bg-primary,
+html[data-vtop-dark="true"] #core-container .card-header.text-bg-primary {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.36), rgba(56, 189, 248, 0.22)) !important;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.28) !important;
+  color: #f8fafc !important;
+}
+
+html[data-vtop-dark="true"] #core-container .card-header.bg-success,
+html[data-vtop-dark="true"] #core-container .card-header.text-bg-success {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.34), rgba(5, 150, 105, 0.22)) !important;
+  border-bottom: 1px solid rgba(52, 211, 153, 0.28) !important;
+  color: #f8fafc !important;
+}
+
+html[data-vtop-dark="true"] #core-container .card-header.bg-info,
+html[data-vtop-dark="true"] #core-container .card-header.text-bg-info {
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.34), rgba(56, 189, 248, 0.22)) !important;
+  border-bottom: 1px solid rgba(34, 211, 238, 0.28) !important;
+  color: #f8fafc !important;
+}
+
+html[data-vtop-dark="true"] #core-container .card-header.bg-warning,
+html[data-vtop-dark="true"] #core-container .card-header.text-bg-warning {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.32), rgba(217, 119, 6, 0.22)) !important;
+  border-bottom: 1px solid rgba(251, 191, 36, 0.28) !important;
+  color: #f8fafc !important;
+}
+
+html[data-vtop-dark="true"] #core-container .card-header.bg-danger,
+html[data-vtop-dark="true"] #core-container .card-header.text-bg-danger {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.32), rgba(225, 29, 72, 0.22)) !important;
+  border-bottom: 1px solid rgba(248, 113, 113, 0.28) !important;
+  color: #f8fafc !important;
+}
+
+/* Override inline white, off-white, silver, and light-grey backgrounds inside VTOP pages (case-insensitive) */
+html[data-vtop-dark="true"] #core-container [style*="background-color: white" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color:white" i],
+html[data-vtop-dark="true"] #core-container [style*="background: white" i],
+html[data-vtop-dark="true"] #core-container [style*="background:white" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color: lightgrey" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color:lightgrey" i],
+html[data-vtop-dark="true"] #core-container [style*="background: lightgrey" i],
+html[data-vtop-dark="true"] #core-container [style*="background:lightgrey" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color: lightgray" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color:lightgray" i],
+html[data-vtop-dark="true"] #core-container [style*="background: lightgray" i],
+html[data-vtop-dark="true"] #core-container [style*="background:lightgray" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color: silver" i],
+html[data-vtop-dark="true"] #core-container [style*="background: silver" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color: gainsboro" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color: whitesmoke" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color: aliceblue" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color: ghostwhite" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color: snow" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color: #fff" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color:#fff" i],
+html[data-vtop-dark="true"] #core-container [style*="background: #fff" i],
+html[data-vtop-dark="true"] #core-container [style*="background:#fff" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color: rgb(2" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color:rgb(2" i],
+html[data-vtop-dark="true"] #core-container [style*="background: rgb(2" i],
+html[data-vtop-dark="true"] #core-container [style*="background:rgb(2" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color: rgba(25" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color: rgba(24" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color: rgba(23" i],
+html[data-vtop-dark="true"] #core-container [style*="background: rgba(25" i],
+html[data-vtop-dark="true"] #core-container [style*="background: rgba(24" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color: #c" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color:#c" i],
+html[data-vtop-dark="true"] #core-container [style*="background: #c" i],
+html[data-vtop-dark="true"] #core-container [style*="background:#c" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color: #d" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color:#d" i],
+html[data-vtop-dark="true"] #core-container [style*="background: #d" i],
+html[data-vtop-dark="true"] #core-container [style*="background:#d" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color: #e" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color:#e" i],
+html[data-vtop-dark="true"] #core-container [style*="background: #e" i],
+html[data-vtop-dark="true"] #core-container [style*="background:#e" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color: #f" i],
+html[data-vtop-dark="true"] #core-container [style*="background-color:#f" i],
+html[data-vtop-dark="true"] #core-container [style*="background: #f" i],
+html[data-vtop-dark="true"] #core-container [style*="background:#f" i] {
   background-color: var(--vh-surface) !important;
   background-image: none !important;
   color: var(--vh-text) !important;
 }
 
-/* Force crisp accessible light text on headings, labels, and dark utility classes */
+/* Force crisp accessible light text on headings, labels, card titles, and dark utility classes */
 html[data-vtop-dark="true"] h1,
 html[data-vtop-dark="true"] h2,
 html[data-vtop-dark="true"] h3,
@@ -259,7 +450,14 @@ html[data-vtop-dark="true"] .text-dark,
 html[data-vtop-dark="true"] .text-black,
 html[data-vtop-dark="true"] .text-black-50,
 html[data-vtop-dark="true"] .text-body,
-html[data-vtop-dark="true"] .fg-black {
+html[data-vtop-dark="true"] .fg-black,
+html[data-vtop-dark="true"] #core-container .card h1,
+html[data-vtop-dark="true"] #core-container .card h2,
+html[data-vtop-dark="true"] #core-container .card h3,
+html[data-vtop-dark="true"] #core-container .card h4,
+html[data-vtop-dark="true"] #core-container .card h5,
+html[data-vtop-dark="true"] #core-container .card h6,
+html[data-vtop-dark="true"] #core-container .card .card-title {
   color: var(--vh-text) !important;
 }
 
@@ -272,91 +470,113 @@ html[data-vtop-dark="true"] .textColor2 {
 
 html[data-vtop-dark="true"] .text-muted,
 html[data-vtop-dark="true"] .text-secondary,
-html[data-vtop-dark="true"] .form-text {
+html[data-vtop-dark="true"] .form-text,
+html[data-vtop-dark="true"] #core-container .card-subtitle,
+html[data-vtop-dark="true"] #core-container .card .text-muted {
   color: var(--vh-text-muted) !important;
 }
 
 /* Override inline dark colors (black/navy/dark-blue/dark-grey hexes) inside VTOP content */
-html[data-vtop-dark="true"] #core-container [style*="color:#0"],
-html[data-vtop-dark="true"] #core-container [style*="color: #0"],
-html[data-vtop-dark="true"] #core-container [style*="color:#1"],
-html[data-vtop-dark="true"] #core-container [style*="color: #1"],
-html[data-vtop-dark="true"] #core-container [style*="color:#2"],
-html[data-vtop-dark="true"] #core-container [style*="color: #2"],
-html[data-vtop-dark="true"] #core-container [style*="color:#3"],
-html[data-vtop-dark="true"] #core-container [style*="color: #3"],
-html[data-vtop-dark="true"] #core-container [style*="color:#4"],
-html[data-vtop-dark="true"] #core-container [style*="color: #4"],
-html[data-vtop-dark="true"] #core-container [style*="color:#5"],
-html[data-vtop-dark="true"] #core-container [style*="color: #5"],
-html[data-vtop-dark="true"] #core-container [style*="color:#6"],
-html[data-vtop-dark="true"] #core-container [style*="color: #6"],
-html[data-vtop-dark="true"] #core-container [style*="color: black"],
-html[data-vtop-dark="true"] #core-container [style*="color:black"],
-html[data-vtop-dark="true"] #core-container [style*="color: gray"],
-html[data-vtop-dark="true"] #core-container [style*="color: grey"],
-html[data-vtop-dark="true"] #core-container [style*="color: navy"],
-html[data-vtop-dark="true"] #core-container [style*="color:navy"],
-html[data-vtop-dark="true"] #core-container [style*="color: darkblue"],
-html[data-vtop-dark="true"] #core-container [style*="color:darkblue"],
-html[data-vtop-dark="true"] #core-container [style*="color: blue"],
-html[data-vtop-dark="true"] #core-container [style*="color:blue"],
-html[data-vtop-dark="true"] #core-container [style*="color: rgb(0"],
-html[data-vtop-dark="true"] #core-container [style*="color:rgb(0"],
-html[data-vtop-dark="true"] #core-container [style*="color: rgb(3"],
-html[data-vtop-dark="true"] #core-container [style*="color: rgb(5"],
-html[data-vtop-dark="true"] #core-container [style*="color: rgb(6"],
-html[data-vtop-dark="true"] #core-container [style*="color: rgb(8"],
+html[data-vtop-dark="true"] #core-container [style*="color:#0" i],
+html[data-vtop-dark="true"] #core-container [style*="color: #0" i],
+html[data-vtop-dark="true"] #core-container [style*="color:#1" i],
+html[data-vtop-dark="true"] #core-container [style*="color: #1" i],
+html[data-vtop-dark="true"] #core-container [style*="color:#2" i],
+html[data-vtop-dark="true"] #core-container [style*="color: #2" i],
+html[data-vtop-dark="true"] #core-container [style*="color:#3" i],
+html[data-vtop-dark="true"] #core-container [style*="color: #3" i],
+html[data-vtop-dark="true"] #core-container [style*="color:#4" i],
+html[data-vtop-dark="true"] #core-container [style*="color: #4" i],
+html[data-vtop-dark="true"] #core-container [style*="color:#5" i],
+html[data-vtop-dark="true"] #core-container [style*="color: #5" i],
+html[data-vtop-dark="true"] #core-container [style*="color:#6" i],
+html[data-vtop-dark="true"] #core-container [style*="color: #6" i],
+html[data-vtop-dark="true"] #core-container [style*="color: black" i],
+html[data-vtop-dark="true"] #core-container [style*="color:black" i],
+html[data-vtop-dark="true"] #core-container [style*="color: gray" i],
+html[data-vtop-dark="true"] #core-container [style*="color: grey" i],
+html[data-vtop-dark="true"] #core-container [style*="color: navy" i],
+html[data-vtop-dark="true"] #core-container [style*="color:navy" i],
+html[data-vtop-dark="true"] #core-container [style*="color: darkblue" i],
+html[data-vtop-dark="true"] #core-container [style*="color:darkblue" i],
+html[data-vtop-dark="true"] #core-container [style*="color: blue" i],
+html[data-vtop-dark="true"] #core-container [style*="color:blue" i],
+html[data-vtop-dark="true"] #core-container [style*="color: rgb(0" i],
+html[data-vtop-dark="true"] #core-container [style*="color:rgb(0" i],
+html[data-vtop-dark="true"] #core-container [style*="color: rgb(3" i],
+html[data-vtop-dark="true"] #core-container [style*="color: rgb(5" i],
+html[data-vtop-dark="true"] #core-container [style*="color: rgb(6" i],
+html[data-vtop-dark="true"] #core-container [style*="color: rgb(8" i],
 html[data-vtop-dark="true"] #core-container font[color] {
   color: var(--vh-text) !important;
 }
 
-/* Brighten red/green status text and dark red/blue Spotlight accents */
-html[data-vtop-dark="true"] #core-container [style*="color: green"],
-html[data-vtop-dark="true"] #core-container [style*="color:green"] {
-  color: var(--vh-success) !important;
+/* Brighten red/green status text (e.g., Subject to Offering) */
+html[data-vtop-dark="true"] #core-container [style*="color: green" i],
+html[data-vtop-dark="true"] #core-container [style*="color:green" i] {
+  color: #4ade80 !important;
 }
 
 html[data-vtop-dark="true"] .text-danger,
 html[data-vtop-dark="true"] .link-danger,
 html[data-vtop-dark="true"] a.text-danger,
-html[data-vtop-dark="true"] #core-container [style*="color: red"],
-html[data-vtop-dark="true"] #core-container [style*="color:red"],
-html[data-vtop-dark="true"] #core-container [style*="color: darkred"],
-html[data-vtop-dark="true"] #core-container [style*="color:darkred"],
-html[data-vtop-dark="true"] #core-container [style*="color: maroon"],
-html[data-vtop-dark="true"] #core-container [style*="color:maroon"],
-html[data-vtop-dark="true"] #core-container [style*="color:#8b"],
-html[data-vtop-dark="true"] #core-container [style*="color: #8b"],
-html[data-vtop-dark="true"] #core-container [style*="color:#9"],
-html[data-vtop-dark="true"] #core-container [style*="color: #9"],
-html[data-vtop-dark="true"] #core-container [style*="color:#a"],
-html[data-vtop-dark="true"] #core-container [style*="color: #a"],
-html[data-vtop-dark="true"] #core-container [style*="color:#b"],
-html[data-vtop-dark="true"] #core-container [style*="color: #b"],
-html[data-vtop-dark="true"] #core-container [style*="color:#c"],
-html[data-vtop-dark="true"] #core-container [style*="color: #c"],
-html[data-vtop-dark="true"] #core-container [style*="color:#d"],
-html[data-vtop-dark="true"] #core-container [style*="color: #d"] {
+html[data-vtop-dark="true"] #core-container [style*="color: red" i],
+html[data-vtop-dark="true"] #core-container [style*="color:red" i],
+html[data-vtop-dark="true"] #core-container [style*="color: darkred" i],
+html[data-vtop-dark="true"] #core-container [style*="color:darkred" i],
+html[data-vtop-dark="true"] #core-container [style*="color: maroon" i],
+html[data-vtop-dark="true"] #core-container [style*="color:maroon" i],
+html[data-vtop-dark="true"] #core-container [style*="color:#8b" i],
+html[data-vtop-dark="true"] #core-container [style*="color: #8b" i],
+html[data-vtop-dark="true"] #core-container [style*="color:#9" i],
+html[data-vtop-dark="true"] #core-container [style*="color: #9" i],
+html[data-vtop-dark="true"] #core-container [style*="color:#a" i],
+html[data-vtop-dark="true"] #core-container [style*="color: #a" i],
+html[data-vtop-dark="true"] #core-container [style*="color:#b" i],
+html[data-vtop-dark="true"] #core-container [style*="color: #b" i],
+html[data-vtop-dark="true"] #core-container [style*="color:#c" i],
+html[data-vtop-dark="true"] #core-container [style*="color: #c" i],
+html[data-vtop-dark="true"] #core-container [style*="color:#d" i],
+html[data-vtop-dark="true"] #core-container [style*="color: #d" i],
+html[data-vtop-dark="true"] #core-container [style*="color:#f00" i],
+html[data-vtop-dark="true"] #core-container [style*="color: #f00" i],
+html[data-vtop-dark="true"] #core-container [style*="color:#ff0000" i],
+html[data-vtop-dark="true"] #core-container [style*="color: #ff0000" i] {
   color: #fb7185 !important;
 }
 
-/* Badges & pills */
+/* Badges & counter pills (including Hostel Leave Outing counter pills) */
+html[data-vtop-dark="true"] #core-container .badge,
+html[data-vtop-dark="true"] #core-container .rounded-pill,
+html[data-vtop-dark="true"] #core-container .card [class*="rounded-pill"],
 html[data-vtop-dark="true"] .badge.bg-light,
 html[data-vtop-dark="true"] .badge.bg-white,
 html[data-vtop-dark="true"] .badge.text-bg-light,
-html[data-vtop-dark="true"] .badge.bg-secondary {
-  background-color: var(--vh-surface-alt) !important;
-  color: var(--vh-text) !important;
-  border: 1px solid var(--vh-border) !important;
+html[data-vtop-dark="true"] .badge.bg-secondary,
+html[data-vtop-dark="true"] .rounded-pill.bg-white,
+html[data-vtop-dark="true"] .rounded-pill.bg-light,
+html[data-vtop-dark="true"] #core-container .badge.bg-white,
+html[data-vtop-dark="true"] #core-container .badge.bg-light,
+html[data-vtop-dark="true"] #core-container .badge.text-bg-light,
+html[data-vtop-dark="true"] #core-container .rounded-pill.bg-white,
+html[data-vtop-dark="true"] #core-container .rounded-pill.bg-light,
+html[data-vtop-dark="true"] #core-container [class*="badge"][class*="light"],
+html[data-vtop-dark="true"] #core-container [class*="pill"][class*="white"] {
+  background-color: #0f172a !important;
+  color: #f1f5f9 !important;
+  border: 1px solid #334155 !important;
+  border-radius: 999px !important;
 }
 
+html[data-vtop-dark="true"] #core-container .badge.bg-primary,
 html[data-vtop-dark="true"] .badge.bg-primary {
   background-color: rgba(56, 189, 248, 0.2) !important;
   color: #7dd3fc !important;
   border: 1px solid rgba(56, 189, 248, 0.35) !important;
 }
 
+html[data-vtop-dark="true"] #core-container .badge.bg-info,
+html[data-vtop-dark="true"] #core-container .badge.text-bg-info,
 html[data-vtop-dark="true"] .badge.bg-info,
 html[data-vtop-dark="true"] .badge.text-bg-info {
   background-color: rgba(56, 189, 248, 0.2) !important;
@@ -364,13 +584,17 @@ html[data-vtop-dark="true"] .badge.text-bg-info {
   border: 1px solid rgba(56, 189, 248, 0.35) !important;
 }
 
+html[data-vtop-dark="true"] #core-container .badge.bg-success,
+html[data-vtop-dark="true"] #core-container .badge.text-bg-success,
 html[data-vtop-dark="true"] .badge.bg-success,
 html[data-vtop-dark="true"] .badge.text-bg-success {
-  background-color: rgba(74, 222, 128, 0.2) !important;
+  background-color: rgba(34, 197, 94, 0.2) !important;
   color: #86efac !important;
-  border: 1px solid rgba(74, 222, 128, 0.35) !important;
+  border: 1px solid rgba(34, 197, 94, 0.35) !important;
 }
 
+html[data-vtop-dark="true"] #core-container .badge.bg-warning,
+html[data-vtop-dark="true"] #core-container .badge.text-bg-warning,
 html[data-vtop-dark="true"] .badge.bg-warning,
 html[data-vtop-dark="true"] .badge.text-bg-warning {
   background-color: rgba(251, 191, 36, 0.2) !important;
@@ -378,6 +602,8 @@ html[data-vtop-dark="true"] .badge.text-bg-warning {
   border: 1px solid rgba(251, 191, 36, 0.35) !important;
 }
 
+html[data-vtop-dark="true"] #core-container .badge.bg-danger,
+html[data-vtop-dark="true"] #core-container .badge.text-bg-danger,
 html[data-vtop-dark="true"] .badge.bg-danger,
 html[data-vtop-dark="true"] .badge.text-bg-danger {
   background-color: rgba(248, 113, 113, 0.2) !important;
@@ -385,18 +611,26 @@ html[data-vtop-dark="true"] .badge.text-bg-danger {
   border: 1px solid rgba(248, 113, 113, 0.35) !important;
 }
 
-/* Tables & VTOP grids (override Bootstrap 5 table variables & B3/B5 cells completely) */
+/* Tables, elevated table cards & Weekend Outing form tables */
 html[data-vtop-dark="true"] .table {
-  --bs-table-bg: #1e293b;
-  --bs-table-striped-bg: #162032;
-  --bs-table-hover-bg: #273549;
-  --bs-table-active-bg: #273549;
+  --bs-table-bg: #111827;
+  --bs-table-striped-bg: #0d1320;
+  --bs-table-hover-bg: rgba(148, 163, 184, 0.08);
+  --bs-table-active-bg: rgba(148, 163, 184, 0.12);
   --bs-table-color: #f1f5f9;
   --bs-table-striped-color: #f1f5f9;
   --bs-table-hover-color: #f1f5f9;
   --bs-table-active-color: #f1f5f9;
-  --bs-table-border-color: #334155;
+  --bs-table-border-color: rgba(148, 163, 184, 0.14);
   --bs-table-accent-bg: transparent;
+}
+
+html[data-vtop-dark="true"] #core-container .table-responsive,
+html[data-vtop-dark="true"] #core-container .fixedTableContainer {
+  border-radius: 12px !important;
+  border: 1px solid rgba(148, 163, 184, 0.15) !important;
+  background-color: #111827 !important;
+  overflow-x: auto !important;
 }
 
 html[data-vtop-dark="true"] table,
@@ -439,16 +673,30 @@ html[data-vtop-dark="true"] .tableContent-level1 > td,
 html[data-vtop-dark="true"] td[bgcolor],
 html[data-vtop-dark="true"] th[bgcolor],
 html[data-vtop-dark="true"] tr[bgcolor],
-html[data-vtop-dark="true"] table[bgcolor] {
+html[data-vtop-dark="true"] table[bgcolor],
+html[data-vtop-dark="true"] #core-container table,
+html[data-vtop-dark="true"] #core-container table tr,
+html[data-vtop-dark="true"] #core-container table td,
+html[data-vtop-dark="true"] #core-container table th {
   background-color: var(--vh-surface) !important;
   background-image: none !important;
   box-shadow: none !important;
-  border-color: var(--vh-border) !important;
+  border-color: rgba(148, 163, 184, 0.14) !important;
   color: var(--vh-text) !important;
 }
 
 html[data-vtop-dark="true"] #core-container table {
   border-collapse: collapse !important;
+  border-spacing: 0 !important;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-vtop-dark="true"] #core-container table td,
+html[data-vtop-dark="true"] #core-container table th {
+  padding: 10px 14px !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(148, 163, 184, 0.14) !important;
 }
 
 html[data-vtop-dark="true"] #core-container table[border],
@@ -458,8 +706,35 @@ html[data-vtop-dark="true"] #core-container .table-bordered td,
 html[data-vtop-dark="true"] #core-container .table-bordered th {
   border-width: 1px !important;
   border-style: solid !important;
-  border-color: var(--vh-border) !important;
-  padding: 8px 12px !important;
+  border-color: rgba(148, 163, 184, 0.16) !important;
+  padding: 10px 14px !important;
+}
+
+/* Weekend Outing Request & form tables: strip light backgrounds, padding strips, and floating inner boxes */
+html[data-vtop-dark="true"] #core-container form table,
+html[data-vtop-dark="true"] #core-container form table tbody,
+html[data-vtop-dark="true"] #core-container form table tr,
+html[data-vtop-dark="true"] #core-container form table td,
+html[data-vtop-dark="true"] #core-container form table th {
+  background-color: #111827 !important;
+  background-image: none !important;
+  border-color: rgba(148, 163, 184, 0.16) !important;
+  color: #f1f5f9 !important;
+}
+
+html[data-vtop-dark="true"] #core-container form table tbody > tr:nth-of-type(odd),
+html[data-vtop-dark="true"] #core-container form table tbody > tr:nth-of-type(odd) > td,
+html[data-vtop-dark="true"] #core-container form table tbody > tr:nth-of-type(odd) > th {
+  background-color: #161f30 !important;
+}
+
+html[data-vtop-dark="true"] #core-container form table td > div:not(.d-grid):not(.input-group):not(.btn-group),
+html[data-vtop-dark="true"] #core-container form table td > span:not(.badge):not(.rounded-pill),
+html[data-vtop-dark="true"] #core-container form table td > center,
+html[data-vtop-dark="true"] #core-container form table td > p {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
 }
 
 html[data-vtop-dark="true"] #core-container form table td,
@@ -468,9 +743,17 @@ html[data-vtop-dark="true"] #core-container form label,
 html[data-vtop-dark="true"] #core-container form b,
 html[data-vtop-dark="true"] #core-container form strong,
 html[data-vtop-dark="true"] #core-container form font {
+  color: #f1f5f9 !important;
+}
+
+html[data-vtop-dark="true"] #core-container tr.even,
+html[data-vtop-dark="true"] #core-container tr.even > td {
+  background-color: var(--vh-surface) !important;
   color: var(--vh-text) !important;
 }
 
+html[data-vtop-dark="true"] #core-container tr.odd,
+html[data-vtop-dark="true"] #core-container tr.odd > td,
 html[data-vtop-dark="true"] tbody > tr:nth-of-type(odd),
 html[data-vtop-dark="true"] tbody > tr:nth-of-type(odd) > td,
 html[data-vtop-dark="true"] tbody > tr:nth-of-type(odd) > th,
@@ -481,6 +764,14 @@ html[data-vtop-dark="true"] .customTable-level1 tr.tableContent-level1:nth-of-ty
 html[data-vtop-dark="true"] .customTable-level1 tr.tableContent-level1:nth-of-type(odd) > td {
   background-color: var(--vh-surface-stripe) !important;
   color: var(--vh-text) !important;
+}
+
+html[data-vtop-dark="true"] #core-container tbody > tr:hover > td,
+html[data-vtop-dark="true"] .table-hover > tbody > tr:hover,
+html[data-vtop-dark="true"] .table-hover > tbody > tr:hover > * {
+  background-color: var(--vh-hover) !important;
+  color: var(--vh-text) !important;
+  transition: background-color 150ms ease;
 }
 
 html[data-vtop-dark="true"] thead,
@@ -501,9 +792,10 @@ html[data-vtop-dark="true"] #AttendanceDetailDataTable thead tr,
 html[data-vtop-dark="true"] #AttendanceDetailDataTable thead td,
 html[data-vtop-dark="true"] #StudentCourseDetailDataTable thead tr,
 html[data-vtop-dark="true"] #studentGradeView .table thead tr {
-  background-color: var(--vh-surface-alt) !important;
-  border-color: var(--vh-border) !important;
-  color: var(--vh-text) !important;
+  background-color: #161f30 !important;
+  border-color: rgba(148, 163, 184, 0.18) !important;
+  color: #cbd5e1 !important;
+  font-weight: 600 !important;
 }
 
 html[data-vtop-dark="true"] #timeTableStyle tr,
@@ -516,27 +808,84 @@ html[data-vtop-dark="true"] output {
 }
 
 html[data-vtop-dark="true"] #timeTableStyle td[bgcolor="#CCFF33"] {
-  background-color: #14332a !important;
-  color: #86efac !important;
+  background-color: rgba(16, 185, 129, 0.14) !important;
+  color: #6ee7b7 !important;
 }
 
-html[data-vtop-dark="true"] .table-hover > tbody > tr:hover,
-html[data-vtop-dark="true"] .table-hover > tbody > tr:hover > *,
-html[data-vtop-dark="true"] .dropdown-menu > li > a:hover,
-html[data-vtop-dark="true"] .dropdown-item:hover {
-  background-color: var(--vh-surface-alt) !important;
-  color: var(--vh-text) !important;
+/* DataTables controls: Show entries select, Search input, pagination pills */
+html[data-vtop-dark="true"] .dataTables_wrapper {
+  color: var(--vh-text-muted) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-vtop-dark="true"] .dataTables_wrapper .dataTables_length select,
+html[data-vtop-dark="true"] .dataTables_wrapper .dt-length select,
+html[data-vtop-dark="true"] .dataTables_wrapper .dataTables_filter input,
+html[data-vtop-dark="true"] .dataTables_wrapper .dt-search input {
+  background-color: #090d16 !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  border-radius: 8px !important;
+  color: #f1f5f9 !important;
+  padding: 6px 10px !important;
+  transition: border-color 150ms ease, box-shadow 150ms ease !important;
+}
+
+html[data-vtop-dark="true"] .dataTables_wrapper .dataTables_length select:focus,
+html[data-vtop-dark="true"] .dataTables_wrapper .dataTables_filter input:focus,
+html[data-vtop-dark="true"] .dataTables_wrapper .dt-search input:focus {
+  outline: none !important;
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18) !important;
+}
+
+html[data-vtop-dark="true"] .dataTables_wrapper .dataTables_paginate .paginate_button,
+html[data-vtop-dark="true"] .pagination .page-link {
+  border-radius: 8px !important;
+  border: 1px solid rgba(148, 163, 184, 0.16) !important;
+  background: #111827 !important;
+  background-image: none !important;
+  color: #94a3b8 !important;
+  padding: 6px 12px !important;
+  margin: 0 2px !important;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease !important;
+}
+
+html[data-vtop-dark="true"] .dataTables_wrapper .dataTables_paginate .paginate_button:hover:not(.disabled),
+html[data-vtop-dark="true"] .pagination .page-link:hover {
+  border-color: rgba(56, 189, 248, 0.45) !important;
+  background: rgba(56, 189, 248, 0.12) !important;
+  color: #f8fafc !important;
+}
+
+html[data-vtop-dark="true"] .dataTables_wrapper .dataTables_paginate .paginate_button.current,
+html[data-vtop-dark="true"] .pagination .page-item.active .page-link {
+  background: rgba(56, 189, 248, 0.18) !important;
+  border-color: rgba(56, 189, 248, 0.5) !important;
+  color: #38bdf8 !important;
+  font-weight: 600 !important;
 }
 
 /* Inputs, selects & native buttons */
-html[data-vtop-dark="true"] input,
+html[data-vtop-dark="true"] input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
 html[data-vtop-dark="true"] select,
 html[data-vtop-dark="true"] textarea,
 html[data-vtop-dark="true"] .form-control,
 html[data-vtop-dark="true"] .form-select {
-  background-color: var(--vh-surface-alt) !important;
-  border-color: var(--vh-border) !important;
+  background-color: #090d16 !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  border-radius: 8px !important;
   color: var(--vh-text) !important;
+  transition: border-color 150ms ease, box-shadow 150ms ease !important;
+}
+
+html[data-vtop-dark="true"] input:focus,
+html[data-vtop-dark="true"] select:focus,
+html[data-vtop-dark="true"] textarea:focus,
+html[data-vtop-dark="true"] .form-control:focus,
+html[data-vtop-dark="true"] .form-select:focus {
+  outline: none !important;
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18) !important;
 }
 
 html[data-vtop-dark="true"] select option {
@@ -556,7 +905,8 @@ html[data-vtop-dark="true"] .btn-outline-secondary,
 html[data-vtop-dark="true"] #core-container input[type="button"],
 html[data-vtop-dark="true"] #core-container input[type="reset"] {
   background-color: var(--vh-surface-alt) !important;
-  border-color: var(--vh-border) !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  border-radius: 8px !important;
   color: var(--vh-text) !important;
 }
 
@@ -567,16 +917,19 @@ html[data-vtop-dark="true"] #core-container .btn-success {
   background-color: #0284c7 !important;
   background-image: none !important;
   border: 1px solid #38bdf8 !important;
-  border-radius: 6px !important;
+  border-radius: 9px !important;
   color: #ffffff !important;
   font-weight: 600 !important;
-  padding: 6px 16px !important;
-  box-shadow: none !important;
+  padding: 8px 18px !important;
+  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.28) !important;
+  transition: background-color 150ms ease, box-shadow 150ms ease !important;
 }
 
 html[data-vtop-dark="true"] #core-container input[type="submit"]:hover,
-html[data-vtop-dark="true"] #core-container button[type="submit"]:hover {
+html[data-vtop-dark="true"] #core-container button[type="submit"]:hover,
+html[data-vtop-dark="true"] #core-container .btn-primary:hover {
   background-color: #0369a1 !important;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.35) !important;
 }
 
 html[data-vtop-dark="true"] a:not(.btn),
@@ -589,11 +942,11 @@ html[data-vtop-dark="true"] a:not(.btn):hover {
 }
 
 html[data-vtop-dark="true"] a.text-danger,
-html[data-vtop-dark="true"] #core-container a[style*="color: red"],
-html[data-vtop-dark="true"] #core-container a[style*="color:red"],
-html[data-vtop-dark="true"] #core-container a[style*="color: darkred"],
-html[data-vtop-dark="true"] #core-container a[style*="color:darkred"],
-html[data-vtop-dark="true"] #core-container a[style*="color: maroon"] {
+html[data-vtop-dark="true"] #core-container a[style*="color: red" i],
+html[data-vtop-dark="true"] #core-container a[style*="color:red" i],
+html[data-vtop-dark="true"] #core-container a[style*="color: darkred" i],
+html[data-vtop-dark="true"] #core-container a[style*="color:darkred" i],
+html[data-vtop-dark="true"] #core-container a[style*="color: maroon" i] {
   color: #fb7185 !important;
 }
 
@@ -602,5 +955,35 @@ html[data-vtop-dark="true"] .border,
 html[data-vtop-dark="true"] .border-bottom,
 html[data-vtop-dark="true"] .border-top {
   border-color: var(--vh-border) !important;
+}
+
+/* Runtime computed-style sanitizer overrides (beats AJAX fragment <style> tags cleanly) */
+html[data-vtop-dark="true"] body [data-vtop-dark-surface="elevated"] {
+  background-color: #111827 !important;
+  background-image: none !important;
+  border-color: rgba(148, 163, 184, 0.16) !important;
+  color: #f1f5f9 !important;
+}
+
+html[data-vtop-dark="true"] body [data-vtop-dark-surface="cell"] {
+  background-color: #161f30 !important;
+  background-image: none !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(148, 163, 184, 0.16) !important;
+  color: #f1f5f9 !important;
+}
+
+html[data-vtop-dark="true"] body tr:nth-of-type(even) > [data-vtop-dark-surface="cell"] {
+  background-color: #111827 !important;
+}
+
+html[data-vtop-dark="true"] body table:has([data-vtop-dark-surface="cell"]) {
+  border-collapse: collapse !important;
+  border-spacing: 0 !important;
+}
+
+html[data-vtop-dark="true"] body [data-vtop-dark-text="light"] {
+  color: #f1f5f9 !important;
 }
 `;

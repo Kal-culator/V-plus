@@ -62,29 +62,23 @@ describe('Attendance Calculator Shadow DOM UI', () => {
     expect(within(dbRow).getByText('Need 4')).toBeTruthy();
   });
 
-  it('switches target (75% -> 80% / custom) and toggles 9-pointer mode with persistence', async () => {
+  it('locks target to 75% (no 80% preset or custom input), toggles 9-pointer mode, and uses obsidian design tokens', async () => {
     const data = loadParsedAttendance();
-    let currentSettings: ExtensionSettings = { ...DEFAULT_SETTINGS };
+    let currentSettings: ExtensionSettings = { ...DEFAULT_SETTINGS, attendanceTargetPercent: 80 };
 
     const { rerender } = render(
       <AttendanceCalcPanel data={data} settings={currentSettings} />,
     );
 
-    // STS2011 is 6/8 (75%) -> On Threshold at 75%
+    // 80% preset and Custom % input are removed; Target: 75% badge + 9-Pointer toggle remain
+    expect(screen.queryByRole('button', { name: '80%' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '75%' })).toBeNull();
+    expect(screen.queryByLabelText(/Custom Target Attendance %/i)).toBeNull();
+    expect(screen.getByText('Target: 75%')).toBeTruthy();
+
+    // Even if legacy setting had 80, panel locks calculation to 75% (STS2011 6/8 = 75% -> On Threshold)
     const stsRow = screen.getByTestId('att-row-AP2026275000011');
     expect(within(stsRow).getByText(/On Threshold/i)).toBeTruthy();
-
-    // Click 80% quick switch
-    fireEvent.click(screen.getByRole('button', { name: '80%' }));
-    await waitFor(async () => {
-      const updated = await getSettings();
-      expect(updated.attendanceTargetPercent).toBe(80);
-    });
-
-    currentSettings = await getSettings();
-    rerender(<AttendanceCalcPanel data={data} settings={currentSettings} />);
-    // At 80%, 6/8 needs 2 -> (6+2)/(8+2) = 8/10 = 80%
-    expect(within(stsRow).getByText('Need 2')).toBeTruthy();
 
     // Toggle 9-pointer mode
     fireEvent.click(screen.getByLabelText(/9-Pointer/i));
@@ -116,6 +110,9 @@ describe('Attendance Calculator Shadow DOM UI', () => {
     expect(styleText).toContain('box-sizing: border-box');
     expect(styleText).toContain('flex-wrap: wrap');
     expect(styleText).toContain('stroke-width: 7');
+    expect(styleText).toContain('#22c55e');
+    expect(styleText).toContain('#ef4444');
+    expect(styleText).not.toContain('is-borderline');
 
     const root = shadow?.querySelector('.vh-att-root');
     const toolbar = shadow?.querySelector('.vh-att-toolbar');
@@ -131,7 +128,7 @@ describe('Attendance Calculator Shadow DOM UI', () => {
     document.body.innerHTML = '';
   });
 
-  it('places a large dynamic right-side circular ring, forces red <75%, keeps Reset always visible, and locks Lab=2 / Theory=1', () => {
+  it('places a large dynamic right-side circular ring with binary green (>=75%) / red (<75%), keeps Reset always visible, and locks Lab=2 / Theory=1', () => {
     const data = loadParsedAttendance();
     render(<AttendanceCalcPanel data={data} settings={DEFAULT_SETTINGS} />);
 
@@ -140,7 +137,7 @@ describe('Attendance Calculator Shadow DOM UI', () => {
     expect(screen.queryByTitle(/Toggle 1x\/2x/i)).toBeNull();
 
     // Every row renders Reset button ALWAYS (disabled when unmodified, enabled when modified)
-    const thresholdRow = screen.getByTestId('att-row-AP2026275000011'); // STS2011: 6/8 = 75%
+    const thresholdRow = screen.getByTestId('att-row-AP2026275000011'); // STS2011: 6/8 = 75.0%
     const initialReset = within(thresholdRow).getByRole('button', { name: /Reset/i }) as HTMLButtonElement;
     expect(initialReset.disabled).toBe(true);
 
@@ -150,12 +147,15 @@ describe('Attendance Calculator Shadow DOM UI', () => {
     expect(thresholdRow.lastElementChild).toBe(rightGroup);
     expect(rightGroup?.lastElementChild?.classList.contains('vh-att-ring')).toBe(true);
 
-    // Ring dynamically updates strokeDashoffset and flips amber (75%) -> red (<75%) -> green (>75%)
+    // Exact 75.0% is binary GREEN (is-safe, NO yellow/amber is-borderline state!) and flips directly to RED (<75%)
     const ringCircle = thresholdRow.querySelector('svg circle.vh-ring-progress') as SVGCircleElement;
-    expect(ringCircle.classList.contains('is-borderline')).toBe(true);
+    expect(ringCircle.classList.contains('is-safe')).toBe(true);
+    expect(ringCircle.classList.contains('is-borderline')).toBe(false);
+    const thresholdBadge = within(thresholdRow).getByText(/On Threshold/i);
+    expect(thresholdBadge.classList.contains('is-safe') || thresholdBadge.classList.contains('status-safe')).toBe(true);
     const offsetAt75 = parseFloat(ringCircle.style.strokeDashoffset || '0');
 
-    // Click Skip - (Theory: -1 class -> 6/9 = 66.7% < 75%)
+    // Click Skip - (Theory: -1 class -> 6/9 = 66.7% < 75%) -> RED (is-shortage)
     fireEvent.click(within(thresholdRow).getByRole('button', { name: /Skip -/i }));
     const updatedCircle = thresholdRow.querySelector('svg circle.vh-ring-progress') as SVGCircleElement;
     expect(updatedCircle.classList.contains('is-shortage')).toBe(true);
@@ -163,10 +163,10 @@ describe('Attendance Calculator Shadow DOM UI', () => {
     expect(offsetAt66).toBeGreaterThan(offsetAt75);
     expect(initialReset.disabled).toBe(false);
 
-    // Clicking Reset restores 75% amber and disables Reset again
+    // Clicking Reset restores 75% GREEN (is-safe) and disables Reset again
     fireEvent.click(initialReset);
     expect(
-      (thresholdRow.querySelector('svg circle.vh-ring-progress') as SVGCircleElement).classList.contains('is-borderline'),
+      (thresholdRow.querySelector('svg circle.vh-ring-progress') as SVGCircleElement).classList.contains('is-safe'),
     ).toBe(true);
     expect(initialReset.disabled).toBe(true);
 

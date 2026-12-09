@@ -1,4 +1,5 @@
 import { render } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 import {
   createShadowRootUi,
@@ -32,18 +33,18 @@ const TIMETABLE_SHADOW_CSS = `
   }
 
   .vh-tt-root {
+    position: relative;
     width: 100%;
     max-width: 100%;
-    box-sizing: border-box;
-    overflow-x: hidden;
-    margin: 14px 0 18px;
-    padding: 16px;
-    border-radius: 12px;
-    border: 1px solid var(--vh-border, #334155);
-    background: var(--vh-surface, #1e293b);
+    overflow: hidden;
+    margin: 14px 0 20px;
+    padding: 18px;
+    border-radius: 14px;
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    background: var(--vh-surface, #111827);
     color: var(--vh-text, #f1f5f9);
-    box-shadow: 0 6px 20px rgba(2, 6, 23, 0.14);
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    box-shadow: 0 12px 32px rgba(2, 6, 23, 0.38);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
     font-size: 12px;
   }
 
@@ -52,21 +53,65 @@ const TIMETABLE_SHADOW_CSS = `
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .vh-tt-title-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .vh-tt-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 10px;
-    margin-bottom: 12px;
   }
 
   .vh-tt-title {
     margin: 0;
-    font-size: 16px;
+    font-size: 17px;
     font-weight: 700;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
+    color: #f8fafc;
   }
 
   .vh-tt-meta {
-    margin: 3px 0 0;
+    margin: 0;
     color: var(--vh-text-muted, #94a3b8);
     font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .vh-tt-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    background: rgba(56, 189, 248, 0.12);
+    color: #7dd3fc;
+  }
+
+  .vh-tt-status-pill.is-live {
+    border-color: rgba(34, 197, 94, 0.42);
+    background: rgba(34, 197, 94, 0.14);
+    color: #4ade80;
+  }
+
+  .vh-tt-status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: currentColor;
+    box-shadow: 0 0 8px currentColor;
   }
 
   .vh-tt-controls {
@@ -76,164 +121,497 @@ const TIMETABLE_SHADOW_CSS = `
     gap: 8px;
   }
 
-  .vh-tt-legend {
+  .vh-tt-filters {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    font-size: 11px;
-    color: var(--vh-text-muted, #94a3b8);
+    padding: 3px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    background: rgba(9, 13, 22, 0.85);
+    gap: 3px;
   }
 
-  .vh-tt-btn {
-    border: 1px solid var(--vh-border, #334155);
-    background: var(--vh-surface-alt, #273549);
-    color: var(--vh-text, #f1f5f9);
+  .vh-tt-filter-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: #94a3b8;
     border-radius: 8px;
-    padding: 6px 11px;
+    padding: 5px 12px;
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
-    transition: border-color 150ms ease, background-color 150ms ease;
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  .vh-tt-filter-btn:hover {
+    color: #f1f5f9;
+    background: rgba(148, 163, 184, 0.08);
+  }
+
+  .vh-tt-filter-btn[aria-pressed="true"] {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.38);
+    color: #f8fafc;
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.16);
+  }
+
+  .vh-tt-btn {
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    background: rgba(17, 24, 39, 0.78);
+    color: var(--vh-text, #f1f5f9);
+    border-radius: 9px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
   }
 
   .vh-tt-btn:hover {
-    border-color: var(--vh-accent, #38bdf8);
+    border-color: rgba(56, 189, 248, 0.5);
     background: rgba(56, 189, 248, 0.12);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.14);
   }
 
-  .vh-tt-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-    gap: 12px;
+  .vh-tt-calendar-scroll {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    background: #090d16;
   }
 
-  .vh-tt-day {
-    min-width: 0;
-    border: 1px solid var(--vh-border, #334155);
-    border-radius: 11px;
-    background: var(--vh-bg, #0f172a);
-    padding: 12px;
+  .vh-tt-calendar {
+    min-width: 780px;
+    width: 100%;
     display: flex;
     flex-direction: column;
-    gap: 8px;
   }
 
-  .vh-tt-day.is-today {
-    border-color: var(--vh-accent, #38bdf8);
-    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.28);
+  .vh-tt-head-row {
+    display: grid;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    background: rgba(17, 24, 39, 0.78);
+  }
+
+  .vh-tt-axis-head {
+    padding: 10px 8px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-right: 1px solid rgba(148, 163, 184, 0.12);
   }
 
   .vh-tt-day-head {
+    padding: 10px 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
+    border-right: 1px solid rgba(148, 163, 184, 0.1);
+    transition: background-color 150ms ease;
+  }
+
+  .vh-tt-day-head:last-child {
+    border-right: none;
+  }
+
+  .vh-tt-day-head.is-today {
+    background: linear-gradient(180deg, rgba(16, 185, 129, 0.14), rgba(6, 182, 212, 0.06));
+    box-shadow: inset 0 -2px 0 #34d399;
+  }
+
+  .vh-tt-day-name {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .vh-tt-day-short {
+    font-size: 12px;
     font-weight: 700;
-    font-size: 13px;
-    padding-bottom: 6px;
-    border-bottom: 1px solid var(--vh-border, #334155);
+    letter-spacing: 0.04em;
+    color: #f1f5f9;
+  }
+
+  .vh-tt-day-full {
+    font-size: 10.5px;
+    color: #94a3b8;
   }
 
   .vh-tt-pill {
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 700;
     padding: 2px 7px;
     border-radius: 999px;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
   }
 
   .vh-tt-pill-today {
-    background: rgba(56, 189, 248, 0.2);
-    color: var(--vh-accent, #38bdf8);
+    background: rgba(16, 185, 129, 0.2);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    color: #34d399;
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.18);
   }
 
   .vh-tt-pill-live {
-    background: rgba(74, 222, 128, 0.2);
-    color: var(--vh-success, #4ade80);
+    background: rgba(34, 197, 94, 0.22);
+    color: #4ade80;
+    border: 1px solid rgba(74, 222, 128, 0.35);
   }
 
   .vh-tt-pill-next {
-    background: rgba(251, 191, 36, 0.2);
-    color: var(--vh-warning, #fbbf24);
+    background: rgba(56, 189, 248, 0.18);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.32);
   }
 
-  .vh-tt-card {
+  .vh-tt-body {
+    display: grid;
+    position: relative;
+  }
+
+  .vh-tt-axis {
+    position: relative;
+    border-right: 1px solid rgba(148, 163, 184, 0.12);
+    background: rgba(17, 24, 39, 0.45);
+  }
+
+  .vh-tt-hour-label {
+    position: absolute;
+    left: 0;
+    right: 6px;
+    transform: translateY(-50%);
+    text-align: right;
+    font-size: 10.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: #64748b;
+    pointer-events: none;
+  }
+
+  .vh-tt-hour-label.is-first {
+    transform: translateY(4px);
+  }
+
+  .vh-tt-now-pill {
+    position: absolute;
+    right: 4px;
+    transform: translateY(-50%);
+    z-index: 6;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: #f43f5e;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 0 12px rgba(244, 63, 94, 0.55);
+  }
+
+  .vh-tt-day-col {
+    position: relative;
+    border-right: 1px solid rgba(148, 163, 184, 0.09);
+    background: transparent;
+  }
+
+  .vh-tt-day-col:last-child {
+    border-right: none;
+  }
+
+  .vh-tt-day-col.is-today {
+    background: rgba(16, 185, 129, 0.025);
+  }
+
+  .vh-tt-hour-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: rgba(148, 163, 184, 0.08);
+    pointer-events: none;
+  }
+
+  .vh-tt-now-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: #f43f5e;
+    box-shadow: 0 0 10px rgba(244, 63, 94, 0.75);
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  .vh-tt-now-line::before {
+    content: '';
+    position: absolute;
+    left: -4px;
+    top: -3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #f43f5e;
+    box-shadow: 0 0 8px rgba(244, 63, 94, 0.9);
+  }
+
+  .vh-tt-now-trace {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: rgba(244, 63, 94, 0.22);
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  .vh-tt-block {
+    position: absolute;
+    z-index: 2;
     border-radius: 10px;
-    padding: 9px 11px;
-    border: 1px solid var(--vh-border, #334155);
-    border-left-width: 4px;
-    background: var(--vh-surface, #1e293b);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-left-width: 3.5px;
+    border-left-style: solid;
+    padding: 7px 9px;
+    text-align: left;
+    color: #f8fafc;
+    cursor: pointer;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    justify-content: space-between;
+    gap: 3px;
+    backdrop-filter: blur(8px);
+    transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease;
+    font-family: inherit;
   }
 
-  .vh-tt-card.kind-THEORY {
-    border-left-color: #38bdf8;
+  .vh-tt-block:hover {
+    z-index: 4;
+    transform: translateY(-1px);
+    filter: brightness(1.08);
+    box-shadow: 0 8px 20px rgba(2, 6, 23, 0.45);
   }
 
-  .vh-tt-card.kind-LAB {
-    border-left-color: #34d399;
-    background: rgba(16, 185, 129, 0.08);
+  .vh-tt-block.is-live {
+    box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.45), 0 6px 18px rgba(34, 197, 94, 0.16);
   }
 
-  .vh-tt-card.kind-PROJECT,
-  .vh-tt-card.kind-OTHER {
-    border-left-color: #fbbf24;
-  }
-
-  .vh-tt-card.is-live {
-    border-color: var(--vh-success, #4ade80);
-    box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.25);
-  }
-
-  .vh-tt-card-top {
+  .vh-tt-block-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 6px;
+    min-width: 0;
+    width: 100%;
   }
 
-  .vh-tt-code {
+  .vh-tt-block-title {
+    font-size: 11.5px;
     font-weight: 700;
-    font-size: 12px;
+    color: #f8fafc;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .vh-tt-block-mid {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .vh-tt-block-time {
+    font-size: 11px;
+    font-weight: 600;
+    color: #cbd5e1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .vh-tt-block-foot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .vh-tt-room-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(9, 13, 22, 0.52);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    color: #e2e8f0;
+    font-size: 10.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
   }
 
   .vh-tt-kind-THEORY {
     background: rgba(56, 189, 248, 0.18);
-    color: #38bdf8;
+    color: #7dd3fc;
   }
 
   .vh-tt-kind-LAB {
-    background: rgba(16, 185, 129, 0.18);
-    color: #34d399;
+    background: rgba(16, 185, 129, 0.2);
+    color: #6ee7b7;
   }
 
   .vh-tt-kind-PROJECT,
   .vh-tt-kind-OTHER {
-    background: rgba(251, 191, 36, 0.18);
-    color: #fbbf24;
+    background: rgba(245, 158, 11, 0.2);
+    color: #fcd34d;
   }
 
-  .vh-tt-course-title {
-    font-weight: 600;
-    line-height: 1.35;
+  .vh-tt-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    background: rgba(2, 6, 23, 0.62);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
   }
 
-  .vh-tt-details {
-    color: var(--vh-text-muted, #94a3b8);
-    font-size: 11px;
+  .vh-tt-detail-card {
+    width: min(100%, 420px);
+    border-radius: 14px;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-top-width: 3px;
+    background: rgba(17, 24, 39, 0.96);
+    backdrop-filter: blur(18px);
+    color: #f1f5f9;
+    padding: 18px;
+    box-shadow: 0 24px 48px rgba(2, 6, 23, 0.65);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .vh-tt-detail-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .vh-tt-detail-badges {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 6px;
+    margin-bottom: 6px;
   }
 
-  .vh-tt-empty {
-    color: var(--vh-text-muted, #94a3b8);
-    font-size: 11px;
-    padding: 6px 0;
+  .vh-tt-detail-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: #f8fafc;
+  }
+
+  .vh-tt-detail-code {
+    margin-top: 2px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #94a3b8;
+  }
+
+  .vh-tt-close-btn {
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    background: rgba(148, 163, 184, 0.08);
+    color: #cbd5e1;
+    border-radius: 8px;
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+  }
+
+  .vh-tt-close-btn:hover {
+    background: rgba(248, 113, 113, 0.16);
+    border-color: rgba(248, 113, 113, 0.45);
+    color: #fecaca;
+  }
+
+  .vh-tt-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .vh-tt-detail-item {
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    background: rgba(9, 13, 22, 0.72);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .vh-tt-detail-item.is-wide {
+    grid-column: 1 / -1;
+  }
+
+  .vh-tt-detail-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+  }
+
+  .vh-tt-detail-val {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #f1f5f9;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
   }
 `;
+
+interface CoursePalette {
+  accent: string;
+  bg: string;
+  border: string;
+}
+
+const COURSE_PALETTES: readonly CoursePalette[] = [
+  { accent: '#3b82f6', bg: 'rgba(59, 130, 246, 0.15)', border: 'rgba(59, 130, 246, 0.36)' },
+  { accent: '#10b981', bg: 'rgba(16, 185, 129, 0.15)', border: 'rgba(16, 185, 129, 0.36)' },
+  { accent: '#8b5cf6', bg: 'rgba(139, 92, 246, 0.16)', border: 'rgba(139, 92, 246, 0.38)' },
+  { accent: '#f59e0b', bg: 'rgba(245, 158, 11, 0.15)', border: 'rgba(245, 158, 11, 0.36)' },
+  { accent: '#f43f5e', bg: 'rgba(244, 63, 94, 0.15)', border: 'rgba(244, 63, 94, 0.36)' },
+  { accent: '#06b6d4', bg: 'rgba(6, 182, 212, 0.15)', border: 'rgba(6, 182, 212, 0.36)' },
+  { accent: '#6366f1', bg: 'rgba(99, 102, 241, 0.16)', border: 'rgba(99, 102, 241, 0.38)' },
+];
 
 const DAY_ORDER: readonly TimetableDay[] = [
   'MON',
@@ -265,13 +643,153 @@ const DAY_LABELS: Record<TimetableDay, string> = {
   SUN: 'Sunday',
 };
 
+const GRID_START_MIN = 8 * 60;
+const BASE_GRID_END_MIN = 19 * 60 + 15;
+const PX_PER_MINUTE = 1.4;
+const AXIS_WIDTH_PX = 58;
+const HOUR_MARKS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] as const;
+
+type FilterKind = 'ALL' | 'THEORY' | 'LAB';
+
 function toMinutes(hhmm: string): number {
   const [hStr, mStr] = hhmm.split(':');
   return Number(hStr ?? '0') * 60 + Number(mStr ?? '0');
 }
 
-function kindBadgeLabel(kind: CourseKind): string {
-  return kind;
+function formatHHMM(date: Date): string {
+  const h = String(date.getHours()).padStart(2, '0');
+  const m = String(date.getMinutes()).padStart(2, '0');
+  return `${h}:${m}`;
+}
+
+function hashCourseCode(code: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < code.length; i++) {
+    hash ^= code.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function buildCoursePaletteMap(
+  slots: readonly TimetableSlot[],
+): Map<string, CoursePalette> {
+  const uniqueCodes = [...new Set(slots.map((s) => s.courseCode))].sort();
+  const usedIndices = new Set<number>();
+  const map = new Map<string, CoursePalette>();
+
+  for (const code of uniqueCodes) {
+    let idx = hashCourseCode(code) % COURSE_PALETTES.length;
+    if (usedIndices.size < COURSE_PALETTES.length) {
+      while (usedIndices.has(idx)) {
+        idx = (idx + 1) % COURSE_PALETTES.length;
+      }
+      usedIndices.add(idx);
+    }
+    map.set(code, COURSE_PALETTES[idx]!);
+  }
+  return map;
+}
+
+interface PositionedSlot {
+  slot: TimetableSlot;
+  startMins: number;
+  endMins: number;
+  lane: number;
+  lanes: number;
+}
+
+function layoutDaySlots(daySlots: readonly TimetableSlot[]): PositionedSlot[] {
+  const sorted = [...daySlots]
+    .map((slot) => ({
+      slot,
+      startMins: toMinutes(slot.startTime),
+      endMins: Math.max(toMinutes(slot.startTime) + 20, toMinutes(slot.endTime)),
+    }))
+    .sort((a, b) => a.startMins - b.startMins || a.endMins - b.endMins);
+
+  const clusters: Array<typeof sorted> = [];
+  let currentCluster: typeof sorted = [];
+  let clusterEnd = -1;
+
+  for (const item of sorted) {
+    if (currentCluster.length === 0 || item.startMins < clusterEnd) {
+      currentCluster.push(item);
+      clusterEnd = Math.max(clusterEnd, item.endMins);
+    } else {
+      clusters.push(currentCluster);
+      currentCluster = [item];
+      clusterEnd = item.endMins;
+    }
+  }
+  if (currentCluster.length > 0) {
+    clusters.push(currentCluster);
+  }
+
+  const positioned: PositionedSlot[] = [];
+  for (const cluster of clusters) {
+    const laneEnds: number[] = [];
+    const assigned: Array<{
+      item: (typeof sorted)[number];
+      lane: number;
+    }> = [];
+
+    for (const item of cluster) {
+      let lane = laneEnds.findIndex((end) => end <= item.startMins);
+      if (lane === -1) {
+        lane = laneEnds.length;
+        laneEnds.push(item.endMins);
+      } else {
+        laneEnds[lane] = item.endMins;
+      }
+      assigned.push({ item, lane });
+    }
+
+    const totalLanes = Math.max(1, laneEnds.length);
+    for (const entry of assigned) {
+      positioned.push({
+        slot: entry.item.slot,
+        startMins: entry.item.startMins,
+        endMins: entry.item.endMins,
+        lane: entry.lane,
+        lanes: totalLanes,
+      });
+    }
+  }
+
+  return positioned;
+}
+
+function resolveVisibleDays(
+  slotsByDay: Map<TimetableDay, TimetableSlot[]>,
+  todayKey: TimetableDay,
+): TimetableDay[] {
+  const hasMon = (slotsByDay.get('MON')?.length ?? 0) > 0;
+  const hasSat = (slotsByDay.get('SAT')?.length ?? 0) > 0;
+  const hasSun = (slotsByDay.get('SUN')?.length ?? 0) > 0;
+
+  const baseWeek: TimetableDay[] =
+    hasSat && !hasMon
+      ? ['TUE', 'WED', 'THU', 'FRI', 'SAT']
+      : hasMon && !hasSat
+        ? ['MON', 'TUE', 'WED', 'THU', 'FRI']
+        : ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+
+  const set = new Set<TimetableDay>(baseWeek);
+  if (hasMon) set.add('MON');
+  if (hasSat) set.add('SAT');
+  if (hasSun) set.add('SUN');
+  if ((slotsByDay.get(todayKey)?.length ?? 0) > 0 || set.has(todayKey)) {
+    set.add(todayKey);
+  }
+
+  return DAY_ORDER.filter((day) => set.has(day));
+}
+
+function matchesFilter(kind: CourseKind, filter: FilterKind): boolean {
+  if (filter === 'ALL') return true;
+  if (filter === 'LAB') return kind === 'LAB';
+  return kind === 'THEORY';
 }
 
 /** Persist parsed timetable slots and registered course summaries locally. */
@@ -301,33 +819,79 @@ export interface TimetableGridProps {
   now?: Date;
 }
 
-/** Color-coded weekly timetable rendered inside Shadow DOM with Theory/Lab distinction and active class highlight. */
+/** Proportional time-blocked weekly timetable rendered inside Shadow DOM with per-course accents and detail popover. */
 export function TimetableGrid({
   doc,
   data,
   settings,
   now = new Date(),
 }: TimetableGridProps) {
+  const [filter, setFilter] = useState<FilterKind>('ALL');
+  const [selectedSlot, setSelectedSlot] = useState<TimetableSlot | null>(null);
+
+  useEffect(() => {
+    if (!selectedSlot) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSelectedSlot(null);
+      }
+    };
+    doc.addEventListener('keydown', handleKeyDown);
+    return () => {
+      doc.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [doc, selectedSlot]);
+
   const todayKey = JS_DAY_TO_TIMETABLE[now.getDay()] ?? 'MON';
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
-  const slotsByDay = new Map<TimetableDay, TimetableSlot[]>();
+  const allSlotsByDay = new Map<TimetableDay, TimetableSlot[]>();
+  const filteredSlotsByDay = new Map<TimetableDay, TimetableSlot[]>();
+
   for (const slot of data.slots) {
-    const list = slotsByDay.get(slot.day) ?? [];
-    list.push(slot);
-    slotsByDay.set(slot.day, list);
+    const allList = allSlotsByDay.get(slot.day) ?? [];
+    allList.push(slot);
+    allSlotsByDay.set(slot.day, allList);
+
+    if (matchesFilter(slot.courseType, filter)) {
+      const filteredList = filteredSlotsByDay.get(slot.day) ?? [];
+      filteredList.push(slot);
+      filteredSlotsByDay.set(slot.day, filteredList);
+    }
   }
 
-  for (const list of slotsByDay.values()) {
+  for (const list of allSlotsByDay.values()) {
     list.sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
   }
 
-  const visibleDays = DAY_ORDER.filter(
-    (day) => (slotsByDay.get(day)?.length ?? 0) > 0 || day === todayKey,
-  );
+  const visibleDays = resolveVisibleDays(allSlotsByDay, todayKey);
+  const coursePalettes = buildCoursePaletteMap(data.slots);
 
-  const todaySlots = slotsByDay.get(todayKey) ?? [];
+  const maxSlotEnd = data.slots.reduce(
+    (max, slot) => Math.max(max, toMinutes(slot.endTime)),
+    BASE_GRID_END_MIN,
+  );
+  const gridEndMin = Math.max(BASE_GRID_END_MIN, maxSlotEnd);
+  const gridHeightPx = Math.round((gridEndMin - GRID_START_MIN) * PX_PER_MINUTE);
+
+  const todaySlots = allSlotsByDay.get(todayKey) ?? [];
+  const liveSlot = todaySlots.find((s) => {
+    const start = toMinutes(s.startTime);
+    const end = toMinutes(s.endTime);
+    return nowMinutes >= start && nowMinutes <= end;
+  });
   const nextSlot = todaySlots.find((s) => toMinutes(s.startTime) > nowMinutes);
+
+  const showNowIndicator =
+    todayKey !== 'SUN' &&
+    visibleDays.includes(todayKey) &&
+    nowMinutes >= GRID_START_MIN &&
+    nowMinutes <= gridEndMin;
+  const nowTopPx = Math.round((nowMinutes - GRID_START_MIN) * PX_PER_MINUTE);
+
+  const gridTemplateColumns = `${AXIS_WIDTH_PX}px repeat(${visibleDays.length}, minmax(136px, 1fr))`;
 
   const toggleNative = () => {
     const nextShow = !settings.showNativeTimetable;
@@ -338,18 +902,49 @@ export function TimetableGrid({
   return (
     <section className="vh-tt-root" aria-label="Redesigned Weekly Timetable">
       <div className="vh-tt-header">
-        <div>
-          <h2 className="vh-tt-title">Weekly Schedule</h2>
+        <div className="vh-tt-title-wrap">
+          <div className="vh-tt-title-row">
+            <h2 className="vh-tt-title">Weekly Schedule</h2>
+            {todaySlots.length > 0 && (
+              <span
+                className={`vh-tt-status-pill ${liveSlot ? 'is-live' : ''}`}
+                data-testid="tt-status-pill"
+              >
+                <span className="vh-tt-status-dot" aria-hidden="true" />
+                {liveSlot
+                  ? `Live: ${liveSlot.courseCode} • ${liveSlot.startTime}–${liveSlot.endTime}`
+                  : nextSlot
+                    ? `Up Next: ${nextSlot.courseCode} • ${nextSlot.startTime}`
+                    : `Today: ${todaySlots.length} classes complete`}
+              </span>
+            )}
+          </div>
           <p className="vh-tt-meta">
             {data.semesterLabel ?? 'Registered Semester'} • {data.totalCredits.toFixed(1)} Credits • {data.slots.length} Sessions
           </p>
         </div>
 
         <div className="vh-tt-controls">
-          <div className="vh-tt-legend">
-            <span className="vh-tt-pill vh-tt-kind-THEORY">THEORY</span>
-            <span className="vh-tt-pill vh-tt-kind-LAB">LAB</span>
+          <div className="vh-tt-filters" role="group" aria-label="Filter schedule by course type">
+            {(
+              [
+                { id: 'ALL', label: 'All' },
+                { id: 'THEORY', label: 'Theory' },
+                { id: 'LAB', label: 'Lab' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className="vh-tt-filter-btn"
+                aria-pressed={filter === opt.id}
+                onClick={() => setFilter(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
+
           <button type="button" className="vh-tt-btn" onClick={toggleNative}>
             {settings.showNativeTimetable
               ? 'Hide Original Table'
@@ -358,81 +953,234 @@ export function TimetableGrid({
         </div>
       </div>
 
-      <div className="vh-tt-grid">
-        {visibleDays.map((day) => {
-          const isToday = day === todayKey;
-          const daySlots = slotsByDay.get(day) ?? [];
+      <div className="vh-tt-calendar-scroll">
+        <div className="vh-tt-calendar">
+          <div className="vh-tt-head-row" style={{ gridTemplateColumns }}>
+            <div className="vh-tt-axis-head">Time</div>
+            {visibleDays.map((day) => {
+              const isToday = day === todayKey;
+              return (
+                <div
+                  key={day}
+                  className={`vh-tt-day-head ${isToday ? 'is-today' : ''}`}
+                  data-day-col={day}
+                >
+                  <div className="vh-tt-day-name">
+                    <span className="vh-tt-day-short">{day}</span>
+                    <span className="vh-tt-day-full">{DAY_LABELS[day]}</span>
+                  </div>
+                  {isToday && (
+                    <span className="vh-tt-pill vh-tt-pill-today">Today</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
 
-          return (
-            <div
-              key={day}
-              className={`vh-tt-day ${isToday ? 'is-today' : ''}`}
-            >
-              <div className="vh-tt-day-head">
-                <span>{DAY_LABELS[day]}</span>
-                {isToday && (
-                  <span className="vh-tt-pill vh-tt-pill-today">Today</span>
-                )}
-              </div>
+          <div className="vh-tt-body" style={{ gridTemplateColumns }}>
+            <div className="vh-tt-axis" style={{ height: `${gridHeightPx}px` }}>
+              {HOUR_MARKS.map((hour, idx) => {
+                const topPx = Math.round((hour * 60 - GRID_START_MIN) * PX_PER_MINUTE);
+                return (
+                  <span
+                    key={hour}
+                    className={`vh-tt-hour-label ${idx === 0 ? 'is-first' : ''}`}
+                    style={{ top: `${topPx}px` }}
+                  >
+                    {`${String(hour).padStart(2, '0')}:00`}
+                  </span>
+                );
+              })}
 
-              {daySlots.length === 0 ? (
-                <div className="vh-tt-empty">No scheduled classes</div>
-              ) : (
-                daySlots.map((slot) => {
-                  const startMins = toMinutes(slot.startTime);
-                  const endMins = toMinutes(slot.endTime);
-                  const isLive =
-                    isToday && nowMinutes >= startMins && nowMinutes <= endMins;
-                  const isNext = !isLive && isToday && nextSlot === slot;
-
-                  return (
-                    <article
-                      key={`${slot.day}-${slot.slot}-${slot.startTime}-${slot.courseCode}`}
-                      className={`vh-tt-card kind-${slot.courseType} ${isLive ? 'is-live' : ''}`}
-                      data-active-slot={isLive ? 'true' : undefined}
-                    >
-                      <div className="vh-tt-card-top">
-                        <span className="vh-tt-code">
-                          {slot.courseCode} • {slot.slot}
-                        </span>
-                        <div className="vh-tt-controls">
-                          {isLive && (
-                            <span className="vh-tt-pill vh-tt-pill-live">
-                              Live Now
-                            </span>
-                          )}
-                          {isNext && (
-                            <span className="vh-tt-pill vh-tt-pill-next">
-                              Next
-                            </span>
-                          )}
-                          <span
-                            className={`vh-tt-pill vh-tt-kind-${slot.courseType}`}
-                          >
-                            {kindBadgeLabel(slot.courseType)}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="vh-tt-course-title">
-                        {slot.courseTitle}
-                      </div>
-
-                      <div className="vh-tt-details">
-                        <span>
-                          {slot.startTime} – {slot.endTime}
-                        </span>
-                        {slot.venue && <span>• {slot.venue}</span>}
-                        {slot.faculty && <span>• {slot.faculty}</span>}
-                      </div>
-                    </article>
-                  );
-                })
+              {showNowIndicator && (
+                <span
+                  className="vh-tt-now-pill"
+                  data-testid="tt-now-pill"
+                  style={{ top: `${nowTopPx}px` }}
+                >
+                  {formatHHMM(now)}
+                </span>
               )}
             </div>
-          );
-        })}
+
+            {visibleDays.map((day) => {
+              const isToday = day === todayKey;
+              const positionedSlots = layoutDaySlots(
+                filteredSlotsByDay.get(day) ?? [],
+              );
+
+              return (
+                <div
+                  key={day}
+                  className={`vh-tt-day-col ${isToday ? 'is-today' : ''}`}
+                  style={{ height: `${gridHeightPx}px` }}
+                >
+                  {HOUR_MARKS.map((hour) => {
+                    const topPx = Math.round(
+                      (hour * 60 - GRID_START_MIN) * PX_PER_MINUTE,
+                    );
+                    return (
+                      <div
+                        key={hour}
+                        className="vh-tt-hour-line"
+                        style={{ top: `${topPx}px` }}
+                      />
+                    );
+                  })}
+
+                  {showNowIndicator &&
+                    (isToday ? (
+                      <div
+                        className="vh-tt-now-line"
+                        data-testid="tt-now-line"
+                        style={{ top: `${nowTopPx}px` }}
+                      />
+                    ) : (
+                      <div
+                        className="vh-tt-now-trace"
+                        style={{ top: `${nowTopPx}px` }}
+                      />
+                    ))}
+
+                  {positionedSlots.map(({ slot, startMins, endMins, lane, lanes }) => {
+                    const topPx = Math.round((startMins - GRID_START_MIN) * PX_PER_MINUTE);
+                    const heightPx = Math.round((endMins - startMins) * PX_PER_MINUTE);
+                    const isLive =
+                      isToday && nowMinutes >= startMins && nowMinutes <= endMins;
+                    const isNext = !isLive && isToday && nextSlot === slot;
+                    const palette =
+                      coursePalettes.get(slot.courseCode) ?? COURSE_PALETTES[0]!;
+                    const widthExpr =
+                      lanes === 1
+                        ? 'calc(100% - 8px)'
+                        : `calc(${100 / lanes}% - 6px)`;
+                    const leftExpr =
+                      lanes === 1
+                        ? '4px'
+                        : `calc(${(lane / lanes) * 100}% + 3px)`;
+
+                    return (
+                      <button
+                        key={`${slot.day}-${slot.slot}-${slot.startTime}-${slot.courseCode}`}
+                        type="button"
+                        className={`vh-tt-block ${isLive ? 'is-live' : ''}`}
+                        data-slot-id={`${slot.day}-${slot.slot}-${slot.startTime}`}
+                        data-active-slot={isLive ? 'true' : undefined}
+                        style={{
+                          top: `${topPx}px`,
+                          height: `${heightPx}px`,
+                          left: leftExpr,
+                          width: widthExpr,
+                          backgroundColor: palette.bg,
+                          borderColor: palette.border,
+                          borderLeftColor: palette.accent,
+                        }}
+                        onClick={() => setSelectedSlot(slot)}
+                      >
+                        <div className="vh-tt-block-top">
+                          <span className="vh-tt-block-title">
+                            {slot.courseCode} · {slot.courseTitle}
+                          </span>
+                          <span className={`vh-tt-pill vh-tt-kind-${slot.courseType}`}>
+                            {slot.courseType}
+                          </span>
+                        </div>
+
+                        <div className="vh-tt-block-mid">
+                          <span className="vh-tt-block-time">
+                            {slot.startTime} – {slot.endTime}
+                          </span>
+                          {isLive && (
+                            <span className="vh-tt-pill vh-tt-pill-live">Live</span>
+                          )}
+                          {isNext && (
+                            <span className="vh-tt-pill vh-tt-pill-next">Next</span>
+                          )}
+                        </div>
+
+                        <div className="vh-tt-block-foot">
+                          <span className="vh-tt-room-pill">
+                            {slot.venue ? `${slot.venue} • ${slot.slot}` : slot.slot}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
+
+      {selectedSlot && (
+        <div
+          className="vh-tt-modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setSelectedSlot(null);
+            }
+          }}
+        >
+          <div
+            className="vh-tt-detail-card"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${selectedSlot.courseCode} class details`}
+            style={{
+              borderTopColor: (
+                coursePalettes.get(selectedSlot.courseCode) ?? COURSE_PALETTES[0]!
+              ).accent,
+            }}
+          >
+            <div className="vh-tt-detail-head">
+              <div>
+                <div className="vh-tt-detail-badges">
+                  <span className={`vh-tt-pill vh-tt-kind-${selectedSlot.courseType}`}>
+                    {selectedSlot.courseType}
+                  </span>
+                </div>
+                <h3 className="vh-tt-detail-title">{selectedSlot.courseTitle}</h3>
+                <div className="vh-tt-detail-code">{selectedSlot.courseCode}</div>
+              </div>
+              <button
+                type="button"
+                className="vh-tt-close-btn"
+                aria-label="Close"
+                onClick={() => setSelectedSlot(null)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="vh-tt-detail-grid">
+              <div className="vh-tt-detail-item">
+                <span className="vh-tt-detail-label">Day &amp; Time</span>
+                <span className="vh-tt-detail-val">
+                  {DAY_LABELS[selectedSlot.day]} • {selectedSlot.startTime} –{' '}
+                  {selectedSlot.endTime}
+                </span>
+              </div>
+              <div className="vh-tt-detail-item">
+                <span className="vh-tt-detail-label">Slot</span>
+                <span className="vh-tt-detail-val">{selectedSlot.slot}</span>
+              </div>
+              <div className="vh-tt-detail-item">
+                <span className="vh-tt-detail-label">Venue</span>
+                <span className="vh-tt-detail-val">{selectedSlot.venue || '—'}</span>
+              </div>
+              <div className="vh-tt-detail-item">
+                <span className="vh-tt-detail-label">Type</span>
+                <span className="vh-tt-detail-val">{selectedSlot.courseType}</span>
+              </div>
+              <div className="vh-tt-detail-item is-wide">
+                <span className="vh-tt-detail-label">Faculty</span>
+                <span className="vh-tt-detail-val">{selectedSlot.faculty || '—'}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
