@@ -12,14 +12,14 @@
 
 V+ overhauls the VIT-AP VTOP portal directly inside your desktop browser. It adds an Obsidian Dark Mode, one-click Privacy Mode, offline image CAPTCHA solving, hands-free login with OTP pauses, a proportional weekly timetable with `.ics` export, and smart 75% attendance and CGPA calculators—all running 100% locally with zero backend servers or telemetry.
 
-V+ is built by students and is independent of VIT-AP University. Source code and releases are hosted at [github.com/<ORG_NAME>/vitap-vtop-helper](https://github.com/<ORG_NAME>/vitap-vtop-helper).
+V+ is built by students and is independent of VIT-AP University. Source code and releases are hosted at [github.com/VPlus-vitap/V-plus](https://github.com/VPlus-vitap/V-plus).
 
 ---
 
 ## Install
 
-- **Chrome / Brave / Edge (Release Zip)**: download `vitap-vtop-helper-1.0.0-chrome.zip` from [GitHub Releases](https://github.com/<ORG_NAME>/vitap-vtop-helper/releases), extract it, open `chrome://extensions`, enable **Developer mode**, and click **Load unpacked** on the extracted folder.
-- **Firefox (Temporary Add-on / Release Zip)**: download `vitap-vtop-helper-1.0.0-firefox.zip` from [GitHub Releases](https://github.com/<ORG_NAME>/vitap-vtop-helper/releases), open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…**, and select the `.zip` file (or `manifest.json` inside `.output/firefox-mv3/`).
+- **Chrome / Brave / Edge (Release Zip)**: download `vitap-vtop-helper-1.0.0-chrome.zip` from [GitHub Releases](https://github.com/VPlus-vitap/V-plus/releases), extract it, open `chrome://extensions`, enable **Developer mode**, and click **Load unpacked** on the extracted folder.
+- **Firefox (Temporary Add-on / Release Zip)**: download `vitap-vtop-helper-1.0.0-firefox.zip` from [GitHub Releases](https://github.com/VPlus-vitap/V-plus/releases), open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…**, and select the `.zip` file (or `manifest.json` inside `.output/firefox-mv3/`).
 
 > [!NOTE]
 > **About unofficial access & privacy**
