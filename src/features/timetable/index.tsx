@@ -1036,11 +1036,87 @@ export async function cacheParsedTimetable(
   );
 }
 
-/** Show or hide VTOP's native #ttview schedule table without mutating DOM structure. */
+const NATIVE_HIDDEN_ATTR = 'data-vh-original-hidden';
+const TIMETABLE_TOGGLE_STYLE_ATTR = 'data-vtop-helper-style';
+const TIMETABLE_TOGGLE_STYLE_VALUE = 'timetable-toggle';
+const TIMETABLE_TOGGLE_CSS = `
+[data-vh-original-hidden="true"],
+html[data-vtop-dark="true"] [data-vh-original-hidden="true"],
+html:not([data-vtop-dark="true"]) [data-vh-original-hidden="true"],
+html[data-vtop-dark="true"] #core-container [data-vh-original-hidden="true"],
+html:not([data-vtop-dark="true"]) #core-container [data-vh-original-hidden="true"] {
+  display: none !important;
+}
+`;
+
+function ensureOriginalHideStyle(doc: Document): void {
+  const parent = doc.head ?? doc.body ?? doc.documentElement;
+  if (!parent) {
+    return;
+  }
+  const existing = doc.querySelector(
+    `style[${TIMETABLE_TOGGLE_STYLE_ATTR}="${TIMETABLE_TOGGLE_STYLE_VALUE}"]`,
+  );
+  if (existing) {
+    if (existing.textContent !== TIMETABLE_TOGGLE_CSS) {
+      existing.textContent = TIMETABLE_TOGGLE_CSS;
+    }
+    return;
+  }
+  const style = doc.createElement('style');
+  style.setAttribute(TIMETABLE_TOGGLE_STYLE_ATTR, TIMETABLE_TOGGLE_STYLE_VALUE);
+  style.textContent = TIMETABLE_TOGGLE_CSS;
+  parent.appendChild(style);
+}
+
+function getNativeTimetableTargets(doc: Document): HTMLElement[] {
+  const targets = new Set<HTMLElement>();
+  const isSafeTarget = (el: Element | null): el is HTMLElement =>
+    el instanceof HTMLElement &&
+    el.closest('vtop-helper-timetable, [data-vtop-helper-host="true"]') === null &&
+    el.querySelector('vtop-helper-timetable') === null &&
+    el.querySelector('#semesterSubId') === null;
+
+  const ttView = doc.querySelector('#ttview');
+  if (isSafeTarget(ttView)) {
+    targets.add(ttView);
+  }
+
+  for (const gridTable of doc.querySelectorAll('#timeTableStyle')) {
+    if (
+      isSafeTarget(gridTable) &&
+      (ttView === null || !ttView.contains(gridTable))
+    ) {
+      const gridWrapper = gridTable.closest('.table-responsive, .fixedTableContainer');
+      targets.add(isSafeTarget(gridWrapper) ? gridWrapper : gridTable);
+    }
+  }
+
+  return [...targets];
+}
+
+/** Show or hide VTOP's native timetable tables/wrappers reliably without hiding our widget. */
 export function setNativeTimetableVisibility(doc: Document, show: boolean): void {
-  const nativeView = doc.querySelector('#ttview');
-  if (nativeView instanceof HTMLElement) {
-    nativeView.style.display = show ? '' : 'none';
+  ensureOriginalHideStyle(doc);
+  const targets = getNativeTimetableTargets(doc);
+
+  if (show) {
+    for (const prev of doc.querySelectorAll(`[${NATIVE_HIDDEN_ATTR}]`)) {
+      if (prev instanceof HTMLElement) {
+        prev.removeAttribute(NATIVE_HIDDEN_ATTR);
+        prev.style.removeProperty('display');
+      }
+    }
+    for (const el of targets) {
+      el.removeAttribute(NATIVE_HIDDEN_ATTR);
+      el.style.removeProperty('display');
+    }
+    return;
+  }
+
+  for (const el of targets) {
+    el.setAttribute(NATIVE_HIDDEN_ATTR, 'true');
+    el.style.setProperty('display', 'none', 'important');
   }
 }
 
@@ -1060,6 +1136,32 @@ export function TimetableGrid({
 }: TimetableGridProps) {
   const [filter, setFilter] = useState<FilterKind>('ALL');
   const [selectedSlot, setSelectedSlot] = useState<TimetableSlot | null>(null);
+  const [showOriginal, setShowOriginal] = useState<boolean>(settings.showNativeTimetable);
+
+  useEffect(() => {
+    setShowOriginal(settings.showNativeTimetable);
+  }, [settings.showNativeTimetable]);
+
+  useEffect(() => {
+    setNativeTimetableVisibility(doc, showOriginal);
+    if (showOriginal || typeof MutationObserver === 'undefined') {
+      return;
+    }
+    const observeRoot =
+      doc.querySelector('#getStudentDetails, #loadMyFragment') ??
+      doc.body ??
+      doc.documentElement;
+    if (!observeRoot) {
+      return;
+    }
+    const observer = new MutationObserver(() => {
+      setNativeTimetableVisibility(doc, false);
+    });
+    observer.observe(observeRoot, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+    };
+  }, [doc, showOriginal]);
 
   useEffect(() => {
     if (!selectedSlot) {
@@ -1128,7 +1230,8 @@ export function TimetableGrid({
   const gridTemplateColumns = `${AXIS_WIDTH_PX}px repeat(${visibleDays.length}, minmax(136px, 1fr))`;
 
   const toggleNative = () => {
-    const nextShow = !settings.showNativeTimetable;
+    const nextShow = !showOriginal;
+    setShowOriginal(nextShow);
     setNativeTimetableVisibility(doc, nextShow);
     void updateSettings({ showNativeTimetable: nextShow });
   };
@@ -1184,7 +1287,7 @@ export function TimetableGrid({
           </div>
 
           <button type="button" className="vh-tt-btn" onClick={toggleNative}>
-            {settings.showNativeTimetable
+            {showOriginal
               ? 'Hide Original Table'
               : 'Show Original Table'}
           </button>
@@ -1432,7 +1535,8 @@ export interface TimetableMountHandle {
 const timetableMountState = createDocumentMountState();
 
 /**
- * Parse and mount the redesigned weekly timetable above #ttview inside Shadow DOM.
+ * Parse and mount the redesigned weekly timetable directly above VTOP's original
+ * slot-grid (#ttview) and below the Registered Courses list inside Shadow DOM.
  * Serialized per Document so concurrent or repeated mounts never stack twice.
  * Returns null cleanly when the timetable has no rendered grid yet, leaving VTOP untouched.
  */

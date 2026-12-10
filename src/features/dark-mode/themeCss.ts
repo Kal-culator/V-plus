@@ -2315,4 +2315,15 @@ html[data-vtop-dark="true"] #core-container table.tt-table td:last-child > :is(s
 html[data-vtop-dark="true"] #core-container table.tt-table td:last-child > :is(span[style*="red" i], font[color*="red" i]) {
   color: #fb7185 !important;
 }
+
+/* Native timetable visibility toggle: must override any theme/Bootstrap display: block !important */
+[data-vh-original-hidden="true"],
+html[data-vtop-dark="true"] [data-vh-original-hidden="true"],
+html:not([data-vtop-dark="true"]) [data-vh-original-hidden="true"],
+html[data-vtop-dark="true"] #core-container [data-vh-original-hidden="true"],
+html:not([data-vtop-dark="true"]) #core-container [data-vh-original-hidden="true"],
+html[data-vtop-dark="true"] #core-container :is(.box-body, .card-body, .panel-body) :is(.table-responsive, .fixedTableContainer)[data-vh-original-hidden="true"],
+html:not([data-vtop-dark="true"]) #core-container :is(.box-body, .card-body, .panel-body) :is(.table-responsive, .fixedTableContainer)[data-vh-original-hidden="true"] {
+  display: none !important;
+}
 `;

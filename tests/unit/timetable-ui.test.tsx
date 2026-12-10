@@ -7,6 +7,7 @@ import {
   DEFAULT_SETTINGS,
   type ExtensionSettings,
 } from '../../src/core/storage/schema';
+import { applyDarkMode } from '../../src/features/dark-mode';
 import {
   TimetableGrid,
   cacheParsedTimetable,
@@ -166,30 +167,48 @@ describe('Redesigned Timetable Shadow DOM UI', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('toggles original native #ttview table visibility and persists showNativeTimetable', async () => {
-    const doc = makeTimetableDoc();
-    const parsed = parseTimetable(doc);
+  it('toggles ONLY VTOP slot-grid #ttview cleanly under Dark Mode CSS and AJAX swaps without hiding Registered Courses, syncing button label', async () => {
+    const parsedDoc = makeTimetableDoc();
+    document.body.innerHTML = `<div id="core-container">${parsedDoc.body.innerHTML}</div>`;
+    applyDarkMode(document, true);
+
+    const parsed = parseTimetable(document);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
 
-    const nativeEl = doc.querySelector('#ttview') as HTMLElement;
+    const nativeEl = document.querySelector('#ttview') as HTMLElement;
+    const coursesWrap = document.querySelector('#getStudentDetails .table-responsive') as HTMLElement;
     expect(nativeEl).not.toBeNull();
+    expect(coursesWrap).not.toBeNull();
+    expect(coursesWrap.id).not.toBe('ttview');
 
-    setNativeTimetableVisibility(doc, false);
+    setNativeTimetableVisibility(document, false);
     expect(nativeEl.style.display).toBe('none');
+    expect(nativeEl.getAttribute('data-vh-original-hidden')).toBe('true');
+    expect(getComputedStyle(nativeEl).display).toBe('none');
+    // Registered Courses list must stay visible
+    expect(coursesWrap.hasAttribute('data-vh-original-hidden')).toBe(false);
+    expect(getComputedStyle(coursesWrap).display).not.toBe('none');
 
     let currentSettings: ExtensionSettings = { ...DEFAULT_SETTINGS };
-    const { rerender } = render(
+    const { rerender, unmount } = render(
       <TimetableGrid
-        doc={doc}
+        doc={document}
         data={parsed.data}
         settings={currentSettings}
         now={new Date(2026, 11, 8, 9, 15, 0)}
       />,
     );
 
-    const toggleBtn = screen.getByRole('button', { name: /Show Original Table/i });
-    fireEvent.click(toggleBtn);
+    // Click "Show Original Table" -> label flips to "Hide Original Table" and restores #ttview
+    const showBtn = screen.getByRole('button', { name: /Show Original Table/i });
+    fireEvent.click(showBtn);
+
+    expect(screen.getByRole('button', { name: /Hide Original Table/i })).toBeTruthy();
+    expect(nativeEl.style.display).toBe('');
+    expect(nativeEl.hasAttribute('data-vh-original-hidden')).toBe(false);
+    expect(getComputedStyle(nativeEl).display).not.toBe('none');
+    expect(getComputedStyle(coursesWrap).display).not.toBe('none');
 
     await waitFor(async () => {
       const updated = await getSettings();
@@ -197,18 +216,44 @@ describe('Redesigned Timetable Shadow DOM UI', () => {
     });
 
     currentSettings = await getSettings();
-    setNativeTimetableVisibility(doc, currentSettings.showNativeTimetable);
-    expect(nativeEl.style.display).toBe('');
-
     rerender(
       <TimetableGrid
-        doc={doc}
+        doc={document}
         data={parsed.data}
         settings={currentSettings}
         now={new Date(2026, 11, 8, 9, 15, 0)}
       />,
     );
-    expect(screen.getByRole('button', { name: /Hide Original Table/i })).toBeTruthy();
+
+    // Click "Hide Original Table" -> label flips to "Show Original Table" and hides ONLY #ttview
+    fireEvent.click(screen.getByRole('button', { name: /Hide Original Table/i }));
+    expect(screen.getByRole('button', { name: /Show Original Table/i })).toBeTruthy();
+    expect(nativeEl.getAttribute('data-vh-original-hidden')).toBe('true');
+    expect(getComputedStyle(nativeEl).display).toBe('none');
+    expect(coursesWrap.hasAttribute('data-vh-original-hidden')).toBe(false);
+    expect(getComputedStyle(coursesWrap).display).not.toBe('none');
+
+    // Simulated VTOP AJAX reload / semester switch keeps freshly replaced #ttview hidden while Registered Courses stays visible
+    const freshCoursesWrap = document.createElement('div');
+    freshCoursesWrap.className = 'table-responsive';
+    const freshCoursesTable = document.createElement('table');
+    freshCoursesTable.className = 'tt-table';
+    freshCoursesWrap.appendChild(freshCoursesTable);
+    const freshTtView = document.createElement('div');
+    freshTtView.id = 'ttview';
+    freshTtView.className = 'table-responsive';
+    const detailsEl = document.querySelector('#getStudentDetails')!;
+    detailsEl.replaceChildren(freshCoursesWrap, freshTtView);
+
+    await waitFor(() => {
+      expect(freshTtView.getAttribute('data-vh-original-hidden')).toBe('true');
+      expect(freshCoursesWrap.hasAttribute('data-vh-original-hidden')).toBe(false);
+    });
+
+    unmount();
+    delete document.documentElement.dataset.vtopDark;
+    document.head.innerHTML = '';
+    document.body.innerHTML = '';
   });
 
   it('prevents duplicate Weekly Schedule stacks when mountTimetableUi is called concurrently or repeatedly', async () => {
@@ -227,6 +272,29 @@ describe('Redesigned Timetable Shadow DOM UI', () => {
     const freshHandle = await mountTimetableUi(ctx, document, DEFAULT_SETTINGS);
     expect(document.querySelectorAll('vtop-helper-timetable')).toHaveLength(1);
     expect(freshHandle?.isConnected()).toBe(true);
+
+    // Exact DOM order: #semesterSubId -> Registered Courses list -> vtop-helper-timetable -> #ttview
+    const host = document.querySelector('vtop-helper-timetable')!;
+    const semSelect = document.querySelector('#semesterSubId')!;
+    const coursesWrap = document.querySelector('#getStudentDetails .table-responsive')!;
+    const coursesTable = document.querySelector('table.tt-table')!;
+    const ttCredits = document.querySelector('.tt-credits')!;
+    const ttView = document.querySelector('#ttview')!;
+    expect(
+      Boolean(semSelect.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(
+      Boolean(coursesWrap.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(
+      Boolean(coursesTable.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(
+      Boolean(ttCredits.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(
+      Boolean(host.compareDocumentPosition(ttView) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
 
     for (const h of handles) {
       h?.unmount();

@@ -86,8 +86,8 @@ ${S} ${CONTAINERS} :is(.card, .card-body, .box, .box-body, .panel, .panel-body):
   max-width: 100% !important;
   box-sizing: border-box !important;
 }
-${S} ${CONTAINERS} :is(.box, .card, .panel) :is(.box-body, .card-body, .panel-body).table-responsive,
-${S} ${CONTAINERS} :is(.box-body, .card-body, .panel-body) :is(.table-responsive, .fixedTableContainer) {
+${S} ${CONTAINERS} :is(.box, .card, .panel) :is(.box-body, .card-body, .panel-body).table-responsive:not([data-vh-original-hidden="true"]),
+${S} ${CONTAINERS} :is(.box-body, .card-body, .panel-body) :is(.table-responsive, .fixedTableContainer):not([data-vh-original-hidden="true"]) {
   display: block !important;
   width: 100% !important;
   max-width: 100% !important;
