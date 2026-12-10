@@ -90,3 +90,8 @@ npx wxt build -b firefox  # Firefox MV3 -> .output/firefox-mv3
 npx wxt zip               # Chrome distributable archive
 npx wxt zip -b firefox    # Firefox distributable + sources archives
 ```
+
+## Credits & license
+
+- **Offline CAPTCHA solver:** Ported to TypeScript from [itsAster0/vitap-mate](https://github.com/itsAster0/vitap-mate)'s MIT-licensed Rust implementation and pre-trained model weights. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for full attribution and license text.
+- **V+:** Released under the [MIT License](LICENSE).

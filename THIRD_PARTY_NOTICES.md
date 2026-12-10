@@ -4,7 +4,7 @@ This extension incorporates code and model weights derived from third-party open
 
 ## vitap-mate (Offline VTOP Image CAPTCHA Model & Solver)
 
-- **Origin:** Derived from `vitap-mate` (`rust/vtop-proto/src/captcha.rs`, `rust/vtop-proto/assets/captcha_model.bin`, and MIT test CAPTCHA fixtures)
+- **Origin:** Derived from [itsAster0/vitap-mate](https://github.com/itsAster0/vitap-mate) (`rust/vtop-proto/src/captcha.rs`, `rust/vtop-proto/assets/captcha_model.bin`, and MIT test CAPTCHA fixtures)
 - **Used in:** `src/features/captcha-solver/` (`model.ts`, `modelData.ts`, `preprocess.ts`, `solver.ts`, `assets/captcha_model.bin`) and `tests/fixtures/captchas/`
 - **License:** MIT License
 
