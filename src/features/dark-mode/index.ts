@@ -9,7 +9,7 @@ const DARK_SURFACE_ATTR = 'data-vtop-dark-surface';
 const DARK_TEXT_ATTR = 'data-vtop-dark-text';
 
 const SANITIZE_SCOPE_SELECTOR =
-  '#core-container, #b3wrapper, #b5wrapper, #page-wrapper, #b5-pagewrapper, #main-section';
+  '#core-container, #b3wrapper, #b5wrapper, #page-wrapper, #b5-pagewrapper, #main-section, .sweet-alert, .swal-modal, .swal2-popup, .blockUI, .dataTables_processing, #loader, #loading, .loading, #ajaxLoader';
 const OWN_HOST_SELECTOR =
   'svg, vtop-helper-quick-bar, vtop-helper-nav-actions, vtop-helper-nav-logout, vtop-helper-timetable, vtop-helper-attendance-calc, vtop-helper-cgpa-calc, vtop-helper-logout, [data-vtop-helper-host="true"]';
 
@@ -106,11 +106,55 @@ function colorSpread(color: RgbaColor): number {
   return Math.max(color.r, color.g, color.b) - Math.min(color.r, color.g, color.b);
 }
 
-function isAchromaticLightBackground(color: RgbaColor | null): boolean {
+const CREAM_BANNER_STYLE_RE =
+  /(?:#fffbeb|#fefce8|#fdf6e3|#fff8e1|#fffff0|\bivory\b|\blinen\b|\boldlace\b|\bfloralwhite\b|\bcornsilk\b|\bseashell\b|rgb\(\s*25[0-5]\s*,\s*(?:24[5-9]|25[0-5])\s*,\s*(?:22[5-9]|23[0-9]|24[0-5]))/i;
+const LOADER_ELEMENT_SELECTOR =
+  '.blockUI.blockMsg, .blockUI.blockPage, .blockUI.blockElement, .dataTables_processing, #loader, #loading, .loading, #ajaxLoader';
+const PROCESSING_TEXT_RE = /\b(?:processing|please wait|loading)\b/i;
+
+function isCreamBannerBackground(
+  color: RgbaColor | null,
+  inlineStyle: string,
+  backgroundImage: string,
+): boolean {
+  if (CREAM_BANNER_STYLE_RE.test(inlineStyle) || CREAM_BANNER_STYLE_RE.test(backgroundImage)) {
+    return true;
+  }
   if (!color || color.a <= 0.5) {
     return false;
   }
-  return perceivedLuminance(color) > 0.62 && colorSpread(color) < 40;
+  return (
+    color.r >= 245 &&
+    color.g >= 240 &&
+    color.b >= 225 &&
+    color.b <= 246 &&
+    color.r - color.b >= 8
+  );
+}
+
+function isWarningPastelBackground(color: RgbaColor | null): boolean {
+  if (!color || color.a <= 0.5) {
+    return false;
+  }
+  return (
+    color.r > 210 &&
+    color.g > 180 &&
+    color.b >= 140 &&
+    color.b < 225 &&
+    color.r - color.b >= 30
+  );
+}
+
+function isLightOrPastelBackground(color: RgbaColor | null): boolean {
+  if (!color || color.a <= 0.5) {
+    return false;
+  }
+  const lum = perceivedLuminance(color);
+  if (lum > 0.62 && colorSpread(color) < 40) {
+    return true;
+  }
+  const minChannel = Math.min(color.r, color.g, color.b);
+  return lum > 0.72 && minChannel >= 140;
 }
 
 function isLowLuminanceDarkText(color: RgbaColor | null): boolean {
@@ -156,7 +200,8 @@ function shouldSkipElement(el: Element): boolean {
     return true;
   }
   if (
-    el.closest('#captchaBlock, .g-recaptcha') !== null
+    el.closest('#captchaBlock, .g-recaptcha') !== null ||
+    el.matches('[class*="sa-"], [class*="swal-icon"], [class*="swal2-icon"], [class*="swal2-success"], [class*="swal2-x-mark"]')
   ) {
     return true;
   }
@@ -205,28 +250,32 @@ function isHtmlElement(el: Element, win: Window): el is HTMLElement {
 const HOVER_BOUND_ATTR = 'data-vh-sidebar-hover';
 const SIDEBAR_ITEM_SELECTOR = '#sidePanel .btn-group-vertical > *';
 const HOVER_OPEN_DELAY_MS = 160;
+const HOVER_CLOSE_DELAY_MS = 150;
 const HOVER_COOLDOWN_MS = 700;
 const VERIFY_MS = 450;
 
 /**
- * Opens sidebar items on hover by forwarding a normal click.
- * Open/closed state is read from the DOM: the first time an item is toggled we learn which
- * element is its menu (the largest element whose visibility changed), then check it directly.
+ * Opens sidebar items on hover with a leave grace period and skips items whose
+ * inline .dropdown-menu / .SideBarMenuDropDown is already revealed by CSS :hover.
  */
 function bindSidebarHover(doc: Document): void {
   const root = doc.documentElement;
   if (root.hasAttribute(HOVER_BOUND_ATTR)) {
     return;
   }
-  root.setAttribute(HOVER_BOUND_ATTR, 'true');
 
   const win = doc.defaultView;
   if (!win || typeof win.matchMedia !== 'function' || !win.matchMedia('(hover: hover)').matches) {
     return;
   }
+  root.setAttribute(HOVER_BOUND_ATTR, 'true');
 
   type Snapshot = Map<Element, number>;
   const panels = new WeakMap<HTMLElement, Element>();
+  const panelToItem = new WeakMap<Element, HTMLElement>();
+  const closeTimers = new WeakMap<HTMLElement, number>();
+  const hoverOpened = new WeakSet<HTMLElement>();
+  const clickPinned = new WeakSet<HTMLElement>();
   let openItem: HTMLElement | null = null;
   let timer: number | undefined;
   let busyUntil = 0;
@@ -249,9 +298,43 @@ function bindSidebarHover(doc: Document): void {
     return el.closest(SIDEBAR_ITEM_SELECTOR) as HTMLElement | null;
   };
 
+  const trackedItemFromPanel = (target: EventTarget | null): HTMLElement | null => {
+    let cur = target as Element | null;
+    while (cur) {
+      const owner = panelToItem.get(cur);
+      if (owner) {
+        return owner;
+      }
+      cur = cur.parentElement;
+    }
+    return null;
+  };
+
   const isShown = (el: Element): boolean => {
     const h = el as HTMLElement;
     return el.isConnected && h.offsetWidth > 0 && h.offsetHeight > 0;
+  };
+
+  const findInlineMenu = (item: HTMLElement): Element | null => {
+    for (const child of item.children) {
+      if (
+        child.classList.contains('dropdown-menu') ||
+        child.classList.contains('SideBarMenuDropDown')
+      ) {
+        return child;
+      }
+    }
+    return null;
+  };
+
+  const clickTrigger = (item: HTMLElement): HTMLElement => {
+    if (item.matches('a, button, .btn')) {
+      return item;
+    }
+    const trigger = item.querySelector(
+      ':scope > button, :scope > a, :scope > .btn, [data-bs-toggle]',
+    );
+    return trigger instanceof HTMLElement ? trigger : item;
   };
 
   const snapshot = (): Snapshot => {
@@ -287,12 +370,25 @@ function bindSidebarHover(doc: Document): void {
     return best;
   };
 
+  const registerPanel = (item: HTMLElement, cand: Element | null): void => {
+    if (!cand || cand === item) {
+      return;
+    }
+    panels.set(item, cand);
+    panelToItem.set(cand, item);
+  };
+
   const isOpen = (item: HTMLElement): boolean => {
+    const inlineMenu = findInlineMenu(item);
+    if (inlineMenu && isShown(inlineMenu)) {
+      return true;
+    }
     const panel = panels.get(item);
     if (panel && panel.isConnected) {
       return isShown(panel);
     }
-    const expanded = item.getAttribute('aria-expanded');
+    const trigger = clickTrigger(item);
+    const expanded = trigger.getAttribute('aria-expanded') ?? item.getAttribute('aria-expanded');
     if (expanded !== null) {
       return expanded === 'true';
     }
@@ -302,23 +398,148 @@ function bindSidebarHover(doc: Document): void {
     return item === openItem;
   };
 
-  // Real (trusted) clicks: update the fallback state and learn the item's menu element.
+  const cancelCloseTimer = (item: HTMLElement): void => {
+    const existing = closeTimers.get(item);
+    if (existing !== undefined) {
+      win.clearTimeout(existing);
+      closeTimers.delete(item);
+    }
+  };
+
+  const isPointerOverItemOrPanel = (item: HTMLElement): boolean => {
+    if (item.matches(':hover')) {
+      return true;
+    }
+    const panel = panels.get(item);
+    return Boolean(panel && panel.isConnected && panel.matches(':hover'));
+  };
+
+  const scheduleHoverClose = (item: HTMLElement): void => {
+    if (!hoverOpened.has(item) || clickPinned.has(item)) {
+      return;
+    }
+    cancelCloseTimer(item);
+    const tid = win.setTimeout(() => {
+      closeTimers.delete(item);
+      if (
+        !item.isConnected ||
+        !hoverOpened.has(item) ||
+        clickPinned.has(item) ||
+        isPointerOverItemOrPanel(item)
+      ) {
+        return;
+      }
+      if (isOpen(item)) {
+        hoverOpened.delete(item);
+        if (openItem === item) {
+          openItem = null;
+        }
+        clickTrigger(item).click();
+      }
+    }, HOVER_CLOSE_DELAY_MS);
+    closeTimers.set(item, tid);
+  };
+
+  const clampSidebarFlyout = (menu: Element | null): void => {
+    if (!(menu instanceof HTMLElement) || !menu.isConnected) {
+      return;
+    }
+    const vh = win.innerHeight || 0;
+    if (vh <= 0) {
+      return;
+    }
+    menu.style.removeProperty('--vh-flyout-shift');
+    const rect = menu.getBoundingClientRect();
+    if (rect.height <= 0 && menu.offsetHeight <= 0) {
+      return;
+    }
+    const nav = doc.querySelector('#vtopHeader');
+    const navRect = nav ? nav.getBoundingClientRect() : null;
+    const headerBottom =
+      navRect && navRect.bottom > 0 ? Math.ceil(navRect.bottom) + 4 : 70;
+    const maxBottom = vh - 12;
+    let delta = 0;
+    if (rect.bottom > maxBottom) {
+      const shiftUp = rect.bottom - maxBottom;
+      const roomAbove = Math.max(0, rect.top - headerBottom);
+      delta = -Math.min(shiftUp, roomAbove);
+    } else if (rect.top < headerBottom) {
+      delta = headerBottom - rect.top;
+    }
+    if (Math.abs(delta) >= 1) {
+      menu.style.setProperty('--vh-flyout-shift', `${Math.round(delta)}px`);
+    }
+  };
+
+  const clampItemMenuSoon = (item: HTMLElement): void => {
+    const inlineMenu = findInlineMenu(item);
+    if (inlineMenu) {
+      clampSidebarFlyout(inlineMenu);
+    }
+    win.setTimeout(() => {
+      if (!item.isConnected) {
+        return;
+      }
+      clampSidebarFlyout(findInlineMenu(item) ?? panels.get(item) ?? null);
+    }, 16);
+  };
+
+  const clampAllVisibleFlyouts = (): void => {
+    for (const el of doc.querySelectorAll(
+      '#sidePanel .SideBarMenuDropDown, #sidePanel .btn-group.dropend > .dropdown-menu',
+    )) {
+      if (el instanceof HTMLElement && isShown(el)) {
+        clampSidebarFlyout(el);
+      }
+    }
+  };
+
+  win.addEventListener('resize', clampAllVisibleFlyouts);
+
+  doc.addEventListener('focusin', (event) => {
+    const item = itemFrom(event.target);
+    if (item) {
+      clampItemMenuSoon(item);
+    }
+  });
+
+  // Real (trusted) clicks: update pinned state and learn the item's menu element.
   doc.addEventListener(
     'click',
     (event) => {
+      const targetEl = event.target as Element | null;
+      const item = itemFrom(targetEl);
+      if (item && !targetEl?.closest('.dropdown-menu, .SideBarMenuDropDown')) {
+        win.setTimeout(() => clampItemMenuSoon(item), 30);
+      }
       if (!event.isTrusted) {
         return;
       }
-      const item = itemFrom(event.target);
+      if (item && targetEl?.closest('.dropdown-menu, .SideBarMenuDropDown')) {
+        cancelCloseTimer(item);
+        hoverOpened.delete(item);
+        clickPinned.delete(item);
+        if (openItem === item) {
+          openItem = null;
+        }
+        return;
+      }
+      if (item) {
+        cancelCloseTimer(item);
+        hoverOpened.delete(item);
+        if (clickPinned.has(item)) {
+          clickPinned.delete(item);
+        } else {
+          clickPinned.add(item);
+        }
+      }
       openItem = item ? (item === openItem ? null : item) : null;
       busyUntil = win.performance.now() + 250;
       if (item) {
         const before = snapshot();
         win.setTimeout(() => {
           const cand = biggestChange(before, snapshot());
-          if (cand) {
-            panels.set(item, cand);
-          }
+          registerPanel(item, cand);
           debug('learned from click', !!cand);
         }, VERIFY_MS);
       }
@@ -327,47 +548,72 @@ function bindSidebarHover(doc: Document): void {
   );
 
   doc.addEventListener('mouseover', (event) => {
-    const item = itemFrom(event.target);
-    if (!item || itemFrom((event as MouseEvent).relatedTarget) === item) {
+    const panelOwner = trackedItemFromPanel(event.target);
+    if (panelOwner) {
+      cancelCloseTimer(panelOwner);
+    }
+    const rawItem = itemFrom(event.target);
+    const item = panelOwner && rawItem !== panelOwner ? null : rawItem;
+    if (!item) {
+      return;
+    }
+    cancelCloseTimer(item);
+    clampItemMenuSoon(item);
+    if (itemFrom((event as MouseEvent).relatedTarget) === item) {
       return;
     }
     win.clearTimeout(timer);
     timer = win.setTimeout(() => {
-      if (!item.isConnected || !item.matches(':hover')) {
+      if (!item.isConnected || !isPointerOverItemOrPanel(item)) {
         return;
       }
       const now = win.performance.now();
       if (now < busyUntil || isOpen(item)) {
+        clampItemMenuSoon(item);
         debug('skip', now < busyUntil ? 'cooldown' : 'already open');
         return;
       }
       busyUntil = now + HOVER_COOLDOWN_MS;
       openItem = item;
+      hoverOpened.add(item);
       const before = snapshot();
       debug('hover-click');
-      item.click();
+      clickTrigger(item).click();
+      const syncCand = biggestChange(before, snapshot());
+      registerPanel(item, syncCand);
+      clampSidebarFlyout(syncCand);
       win.setTimeout(() => {
         const cand = biggestChange(before, snapshot());
-        if (cand) {
-          panels.set(item, cand);
-        }
+        registerPanel(item, cand);
+        clampSidebarFlyout(cand);
         const closedIt = !!cand && !isShown(cand);
         debug('verify', !!cand, closedIt ? 'we closed it -> reopening' : 'ok');
-        if (closedIt && item.isConnected && item.matches(':hover')) {
+        if (closedIt && item.isConnected && isPointerOverItemOrPanel(item)) {
           busyUntil = win.performance.now() + HOVER_COOLDOWN_MS;
           openItem = item;
-          item.click();
+          clickTrigger(item).click();
         }
       }, VERIFY_MS);
     }, HOVER_OPEN_DELAY_MS);
   });
 
   doc.addEventListener('mouseout', (event) => {
-    const item = itemFrom(event.target);
-    if (!item || itemFrom((event as MouseEvent).relatedTarget) === item) {
+    const related = (event as MouseEvent).relatedTarget as Node | null;
+    const item = trackedItemFromPanel(event.target) ?? itemFrom(event.target);
+    if (!item) {
       return;
     }
-    win.clearTimeout(timer);
+    const panel = panels.get(item);
+    if (
+      related &&
+      (item.contains(related) || (panel && panel.contains(related)))
+    ) {
+      return;
+    }
+    if (itemFrom(event.target) === item) {
+      win.clearTimeout(timer);
+    }
+    scheduleHoverClose(item);
   });
 }
 
@@ -397,6 +643,22 @@ export function sanitizeDarkModeDom(doc: Document): void {
       }
     }
   }
+  for (const child of doc.body.children) {
+    if (isHtmlElement(child, win) && !shouldSkipElement(child)) {
+      const childStyle = (child.getAttribute('style') ?? '').toLowerCase();
+      const childText = (child.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const pos = win.getComputedStyle(child).position;
+      if (
+        child.matches(LOADER_ELEMENT_SELECTOR) ||
+        ((pos === 'fixed' || pos === 'absolute' || childStyle.includes('position: fixed')) &&
+          childText.length > 0 &&
+          childText.length <= 80 &&
+          PROCESSING_TEXT_RE.test(childText))
+      ) {
+        candidates.add(child);
+      }
+    }
+  }
 
   for (const el of candidates) {
     if (shouldSkipElement(el)) {
@@ -413,12 +675,47 @@ export function sanitizeDarkModeDom(doc: Document): void {
 
     const computed = win.getComputedStyle(el);
     const bgColor = parseCssColor(computed.backgroundColor);
+    const inlineStyle = el.getAttribute('style') ?? '';
 
-    if (!el.hasAttribute(DARK_SURFACE_ATTR) && isAchromaticLightBackground(bgColor)) {
-      el.setAttribute(
-        DARK_SURFACE_ATTR,
-        TABLE_CELL_TAGS.has(tag) ? 'cell' : 'elevated',
+    const isProcessingOverlay =
+      el.matches(LOADER_ELEMENT_SELECTOR) ||
+      (el.parentElement === doc.body &&
+        !el.matches('#page_outline, .modal-backdrop, .sweet-alert, .swal2-container, .swal-overlay') &&
+        (win.getComputedStyle(el).position === 'fixed' ||
+          inlineStyle.toLowerCase().includes('position: fixed')) &&
+        PROCESSING_TEXT_RE.test((el.textContent ?? '').trim()) &&
+        (el.textContent?.trim().length ?? 0) <= 80);
+
+    const hasSemanticAlertClass = el.matches(
+      '.alert, .alert-warning, .alert-info, .alert-success, .alert-danger, .alert-secondary, .alert-primary, .alert-light',
+    );
+    const insideSweetAlertText =
+      el.closest('.sweet-alert, .swal-modal, .swal2-popup') !== null &&
+      !el.matches(
+        '.sweet-alert, .swal-modal, .swal2-popup, button, input, select, textarea',
       );
+    if (!hasSemanticAlertClass && !el.hasAttribute(DARK_SURFACE_ATTR)) {
+      if (isProcessingOverlay && !el.classList.contains('blockOverlay')) {
+        el.setAttribute(DARK_SURFACE_ATTR, 'loader');
+        el.setAttribute(DARK_TEXT_ATTR, 'light');
+      } else if (insideSweetAlertText) {
+        if (
+          isWarningPastelBackground(bgColor) ||
+          isLightOrPastelBackground(bgColor)
+        ) {
+          el.setAttribute(DARK_SURFACE_ATTR, 'transparent');
+          el.setAttribute(DARK_TEXT_ATTR, 'light');
+        }
+      } else if (isWarningPastelBackground(bgColor)) {
+        el.setAttribute(DARK_SURFACE_ATTR, 'warning');
+      } else if (isCreamBannerBackground(bgColor, inlineStyle, computed.backgroundImage)) {
+        el.setAttribute(DARK_SURFACE_ATTR, 'banner');
+      } else if (isLightOrPastelBackground(bgColor)) {
+        el.setAttribute(
+          DARK_SURFACE_ATTR,
+          TABLE_CELL_TAGS.has(tag) ? 'cell' : 'elevated',
+        );
+      }
     }
 
     // Do not force light text onto elements that intentionally kept a bright colored background.
@@ -560,6 +857,87 @@ function syncOutingDomAttributes(doc: Document): void {
   }
 }
 
+const HOISTED_MODAL_ATTR = 'data-vh-hoisted-modal';
+const MODAL_OBSERVER_ATTR = 'data-vh-modal-observer';
+
+function isModalShown(modal: HTMLElement): boolean {
+  if (modal.classList.contains('show')) {
+    return true;
+  }
+  const inlineDisplay = modal.style.display?.trim().toLowerCase() ?? '';
+  return inlineDisplay !== '' && inlineDisplay !== 'none';
+}
+
+/**
+ * Hoist open Bootstrap modals nested inside #page-wrapper / .card directly under
+ * document.body so parent stacking contexts never trap them below .modal-backdrop.
+ */
+function syncShownModals(doc: Document): void {
+  if (!doc.body) {
+    return;
+  }
+  for (const hoisted of doc.querySelectorAll(`[${HOISTED_MODAL_ATTR}="true"]`)) {
+    if (hoisted instanceof HTMLElement && !isModalShown(hoisted) && !doc.body.contains(hoisted)) {
+      hoisted.remove();
+    }
+  }
+  const nestedModals = doc.querySelectorAll(
+    '#core-container .modal, #page-wrapper .modal, #pageHolder .modal, #page-holder .modal, #b5-pagewrapper .modal, .card .modal',
+  );
+  for (const modal of nestedModals) {
+    if (
+      !(modal instanceof HTMLElement) ||
+      modal.parentElement === doc.body ||
+      !isModalShown(modal)
+    ) {
+      continue;
+    }
+    if (modal.id) {
+      for (const existing of doc.querySelectorAll(`body > [${HOISTED_MODAL_ATTR}="true"]`)) {
+        if (existing instanceof HTMLElement && existing !== modal && existing.id === modal.id) {
+          existing.remove();
+        }
+      }
+    }
+    modal.setAttribute(HOISTED_MODAL_ATTR, 'true');
+    doc.body.appendChild(modal);
+  }
+}
+
+function bindModalObserver(doc: Document): void {
+  const root = doc.documentElement;
+  if (root.hasAttribute(MODAL_OBSERVER_ATTR) || !doc.body || typeof MutationObserver === 'undefined') {
+    return;
+  }
+  root.setAttribute(MODAL_OBSERVER_ATTR, 'true');
+  const observer = new MutationObserver((records) => {
+    const shouldSync = records.some((record) => {
+      const target = record.target;
+      if (target instanceof HTMLElement && target.classList.contains('modal')) {
+        return true;
+      }
+      for (const added of record.addedNodes) {
+        if (
+          added instanceof HTMLElement &&
+          (added.classList.contains('modal') || added.querySelector('.modal') !== null)
+        ) {
+          return true;
+        }
+      }
+      return false;
+    });
+    if (shouldSync) {
+      syncShownModals(doc);
+    }
+  });
+  observer.observe(doc.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['class', 'style'],
+  });
+}
+
 export function clearDarkModeDomAttributes(doc: Document): void {
   for (const el of doc.querySelectorAll(
     `[${DARK_SURFACE_ATTR}], [${DARK_TEXT_ATTR}]`,
@@ -576,8 +954,10 @@ export function clearDarkModeDomAttributes(doc: Document): void {
  */
 export function applyDarkMode(doc: Document, enabled: boolean): void {
   bindSidebarHover(doc);
+  bindModalObserver(doc);
   ensureStyleElement(doc, DARK_STYLE_VALUE, DARK_THEME_CSS + SLEEK_CSS + OUTING_CSS + CHROME_CSS);
   syncOutingDomAttributes(doc);
+  syncShownModals(doc);
   if (enabled) {
     doc.documentElement.dataset.vtopDark = 'true';
     sanitizeDarkModeDom(doc);

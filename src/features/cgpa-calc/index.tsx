@@ -5,6 +5,7 @@ import {
   createShadowRootUi,
   type ShadowRootContentScriptUi,
 } from 'wxt/utils/content-script-ui/shadow-root';
+import { isCreditsOrCurriculumPage } from '../../adapters/vitap';
 import {
   calculateSemesterProjection,
   calculateTargetSgpa,
@@ -1032,6 +1033,9 @@ export function mountCgpaCalcUi(
     ctx,
     doc,
     async (isStale) => {
+      if (isCreditsOrCurriculumPage(doc)) {
+        return null;
+      }
       const parsed = parseGradeHistory(doc);
       if (!parsed.ok && parsed.reason === 'grade-history-not-found') {
         return null;

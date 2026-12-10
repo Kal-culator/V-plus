@@ -45,14 +45,99 @@ ${S} ${NAV} .nav-link, ${S} ${NAV} a {
 }
 ${S} ${NAV} .nav-link:hover { background: rgba(255, 255, 255, 0.08) !important; }
 
-/* ---------- glass surfaces ---------- */
-${S} :is(.card, .modal-content, .dropdown-menu, .popover) {
-  background: rgba(16, 24, 44, 0.74) !important;
+/* ---------- surfaces (no backdrop-filter/transform on page cards so nested .modal stays above .modal-backdrop) ---------- */
+${S} :is(.card, .panel, .box) {
+  background: rgba(16, 24, 44, 0.86) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  transform: none !important;
+  filter: none !important;
+  isolation: auto !important;
+  z-index: auto !important;
+  border: 1px solid var(--vh-line) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45) !important;
+}
+${S} .modal-content {
+  background: rgba(15, 23, 42, 0.96) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65) !important;
+}
+${S} :is(.dropdown-menu:not(#sidePanel .dropdown-menu), .popover) {
+  background: rgba(16, 24, 44, 0.88) !important;
   -webkit-backdrop-filter: blur(16px) saturate(1.4);
   backdrop-filter: blur(16px) saturate(1.4);
   border: 1px solid var(--vh-line) !important;
   border-radius: 14px !important;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45) !important;
+}
+${S} ${CONTAINERS} :is(.card-body, .box-body, .panel-body):not(.ls-wrap *):not(.table-responsive) {
+  padding: 20px 24px !important;
+  box-sizing: border-box !important;
+  transform: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+${S} ${CONTAINERS} :is(.card, .card-body, .box, .box-body, .panel, .panel-body):has(table, .fixedTableContainer, .table-responsive):not(.ls-wrap *):not(:has(.g-recaptcha)):not(:has(embed, object[type*="pdf" i], iframe[src*="pdf" i])) {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+${S} ${CONTAINERS} :is(.box, .card, .panel) :is(.box-body, .card-body, .panel-body).table-responsive,
+${S} ${CONTAINERS} :is(.box-body, .card-body, .panel-body) :is(.table-responsive, .fixedTableContainer) {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  padding: 0 !important;
+  margin: 12px 0 0 !important;
+  overflow-x: auto !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 10px !important;
+  box-sizing: border-box !important;
+}
+${S} ${CONTAINERS} :is(.card-header, .panel-heading, .box-header):not(.ls-wrap *) {
+  padding: 14px 20px !important;
+  border-radius: 13px 13px 0 0 !important;
+}
+${S} ${CONTAINERS} :is(.card, .panel, .box) :is(.row, .form-group):not(.ls-wrap *):not(.bootstrap3-iso *) {
+  row-gap: 10px;
+  align-items: center;
+}
+${S} ${CONTAINERS} :is(.card, .panel, .box) :is(.row, .d-flex):has(> table, > .fixedTableContainer, > .table-responsive, > [class*="col-xs-"], > form[action*="CreditDistribution" i]):not(.ls-wrap *):not(.bootstrap3-iso *) {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+${S} #page-wrapper.bootstrap3-iso .row:not(:has(> embed, > object[type*="pdf" i], > iframe[src*="pdf" i], > [class*="col-"] > embed, > [class*="col-"] > iframe[src*="pdf" i])),
+${S} .bootstrap3-iso .row:not(:has(> embed, > object[type*="pdf" i], > iframe[src*="pdf" i], > [class*="col-"] > embed, > [class*="col-"] > iframe[src*="pdf" i])) {
+  display: block !important;
+  clear: both !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  box-sizing: border-box !important;
+}
+${S} #page-wrapper.bootstrap3-iso .col-md-12,
+${S} .bootstrap3-iso .col-md-12 {
+  width: 100% !important;
+  flex: 0 0 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+${S} #page-wrapper.bootstrap3-iso form,
+${S} #studentGradeView {
+  display: flow-root !important;
+  width: 100% !important;
+  max-width: 100% !important;
 }
 ${S} .dropdown-item { border-radius: 8px; }
 ${S} .dropdown-item:hover, ${S} .dropdown-item:focus { background: rgba(255, 255, 255, 0.08) !important; }
@@ -85,7 +170,7 @@ ${T} {
 ${T} :is(th, td) {
   border: 0 !important;
   border-bottom: 1px solid rgba(148, 163, 184, 0.11) !important;
-  padding: 10px 14px !important;
+  padding: 12px 14px !important;
   box-shadow: none !important;
   color: var(--vh-chalk) !important;
   font-variant-numeric: tabular-nums;

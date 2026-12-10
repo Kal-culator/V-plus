@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ContentScriptContext } from 'wxt/utils/content-script-context';
 import { createVitapAdapter, vitapAdapter, type VitapSelectorMap } from '../../src/adapters/vitap';
 import { startVtopRouter } from '../../src/core/router';
+import { DEFAULT_SETTINGS } from '../../src/core/storage/schema';
+import { mountCgpaCalcUi } from '../../src/features/cgpa-calc';
 import { applyDarkMode } from '../../src/features/dark-mode';
 import {
   ensureBaseLayoutFix,
@@ -95,15 +98,27 @@ describe('dark mode foundation', () => {
     expect(css).toContain('html[data-vtop-dark="true"] body [data-vtop-dark-surface="cell"]');
     expect(css).toContain('html[data-vtop-dark="true"] body [data-vtop-dark-text="light"]');
 
-    // Sidebar glass rail, opaque positioned flyout menus (Light & Dark), DataTables, and credits accent strip
+    // Sidebar rail parity (Light & Dark), frosted translucent flyout menus, DataTables, and credits accent strip
     expect(css).toContain('#sidePanel');
     expect(css).toContain('#expandedSideBar');
     expect(css).toContain('.SideBarMenuBtn');
     expect(css).toContain('.SideBarMenuDropDown');
     expect(css).toContain('z-index: 1090 !important;');
-    expect(css).toContain('backdrop-filter: none !important;');
-    expect(css).toContain('background-color: #ffffff !important;');
-    expect(css).toContain('background-color: #0f172a !important;');
+    expect(css).not.toMatch(/#sidePanel[^{]*\.(?:SideBarMenuDropDown|dropdown-menu)[^{]*\{[^}]*backdrop-filter:\s*none/s);
+    expect(css).toContain('rgba(255, 255, 255, 0.88) !important');
+    expect(css).toContain('rgba(15, 23, 42, 0.86) !important');
+    expect(css).toContain('blur(16px) saturate(150%) !important');
+    expect(css).toContain('max-height: calc(100vh - 82px) !important;');
+    expect(css).toContain('overflow-y: auto !important;');
+    expect(css).toContain('overscroll-behavior: contain !important;');
+    expect(css).toContain('.SideBarMenuDropDown::before');
+    expect(css).toContain('.btn-group.dropend > .dropdown-menu::before');
+    expect(css).toContain('left: -16px !important;');
+    expect(css).toContain('width: 18px !important;');
+    expect(css).toContain('.btn-group.dropend:is(:hover, :focus-within)::after');
+    expect(css).toContain('.btn-group.dropend:is(:hover, :focus-within) > .dropdown-menu');
+    expect(css).toContain('width: 52px !important;');
+    expect(css).toContain('height: 66px !important;');
     expect(css).toContain('.dataTables_wrapper');
     expect(css).toContain('.paginate_button');
     expect(css).toContain('.tt-credits');
@@ -255,19 +270,19 @@ describe('dark mode foundation', () => {
       const sidePanel = document.querySelector('#sidePanel') as HTMLElement;
       const coreContainer = document.querySelector('#core-container') as HTMLElement;
 
-      // Simulate fixed #sidePanel (0..56px) overlapping #core-container (left: 0)
+      // Simulate fixed #sidePanel (0..56px) overlapping #core-container (left: 0) -> >= 68px (56px + 16px gutter = 72px)
       sidePanel.getBoundingClientRect = () =>
         ({ left: 0, right: 56, width: 56, height: 600, top: 60, bottom: 660, x: 0, y: 60, toJSON: () => ({}) }) as DOMRect;
       coreContainer.getBoundingClientRect = () =>
         ({ left: 0, right: 1200, width: 1200, height: 600, top: 60, bottom: 660, x: 0, y: 60, toJSON: () => ({}) }) as DOMRect;
 
       syncSidePanelClearance(document);
-      expect(coreContainer.style.getPropertyValue('padding-left')).toBe('56px');
-      expect(coreContainer.getAttribute('data-vtop-helper-clearance')).toBe('56');
+      expect(coreContainer.style.getPropertyValue('padding-left')).toBe('72px');
+      expect(coreContainer.getAttribute('data-vtop-helper-clearance')).toBe('72');
 
       // Calling repeatedly never compounds clearance
       syncSidePanelClearance(document);
-      expect(coreContainer.style.getPropertyValue('padding-left')).toBe('56px');
+      expect(coreContainer.style.getPropertyValue('padding-left')).toBe('72px');
 
       // When #core-container already starts to the right of #sidePanel (flex layout), zero extra clearance is added
       coreContainer.getBoundingClientRect = () =>
@@ -276,14 +291,595 @@ describe('dark mode foundation', () => {
       expect(coreContainer.style.getPropertyValue('padding-left')).toBe('');
       expect(coreContainer.hasAttribute('data-vtop-helper-clearance')).toBe(false);
 
-      // Even if #core-container's box edge is 56px, if an inner #b5-pagewrapper / .dataTables_wrapper starts at 20px (e.g. negative margin under #sidePanel), syncSidePanelClearance clears it too
+      // Even if #core-container's box edge is 56px, if an inner #b5-pagewrapper / .dataTables_wrapper starts at 20px (e.g. negative margin under #sidePanel), syncSidePanelClearance clears it + 16px gutter
       const pageWrapper = document.querySelector('#b5-pagewrapper') as HTMLElement;
       pageWrapper.getBoundingClientRect = () =>
         ({ left: 20, right: 1200, width: 1180, height: 500, top: 60, bottom: 560, x: 20, y: 60, toJSON: () => ({}) }) as DOMRect;
       syncSidePanelClearance(document);
-      expect(pageWrapper.style.getPropertyValue('padding-left')).toBe('36px');
-      expect(pageWrapper.getAttribute('data-vtop-helper-clearance')).toBe('36');
+      expect(pageWrapper.style.getPropertyValue('padding-left')).toBe('52px');
+      expect(pageWrapper.getAttribute('data-vtop-helper-clearance')).toBe('52');
+
+      // Expanded sidebar (#expandedSideBar.show) at desktop width ensures full >= 280px clearance via CSS/JS
+      const expandedSidebar = document.createElement('div');
+      expandedSidebar.id = 'expandedSideBar';
+      expandedSidebar.className = 'offcanvas offcanvas-start show';
+      expandedSidebar.getBoundingClientRect = () =>
+        ({ left: 0, right: 264, width: 264, height: 600, top: 66, bottom: 666, x: 0, y: 66, toJSON: () => ({}) }) as DOMRect;
+      document.body.appendChild(expandedSidebar);
+      coreContainer.getBoundingClientRect = () =>
+        ({ left: 0, right: 1200, width: 1200, height: 600, top: 66, bottom: 666, x: 0, y: 66, toJSON: () => ({}) }) as DOMRect;
+      syncSidePanelClearance(document);
+      expect(getComputedStyle(coreContainer).paddingLeft).toBe('280px');
+      expandedSidebar.remove();
+      coreContainer.getBoundingClientRect = () =>
+        ({ left: 56, right: 1200, width: 1144, height: 600, top: 60, bottom: 660, x: 56, y: 60, toJSON: () => ({}) }) as DOMRect;
+      pageWrapper.getBoundingClientRect = () =>
+        ({ left: 72, right: 1200, width: 1128, height: 500, top: 60, bottom: 560, x: 72, y: 60, toJSON: () => ({}) }) as DOMRect;
+
+      // Collapsed CSS clearance rules enforce >= 68px (52px rail + 16px gutter) across #page-wrapper, #pageHolder, .main-content & body:has(#sidePanel)
+      expect(layoutStyle).toContain('padding-left: 68px !important;');
+      expect(layoutStyle).toContain('#pageHolder');
+      expect(layoutStyle).toContain('.main-content');
+      expect(layoutStyle).toContain('padding-left: 280px !important;');
+
+      // Top alignment parity: with a 66px #vtopHeader, syncSidePanelClearance uses exact 66px (no +4px extra gap)
+      const headerNav = document.createElement('nav');
+      headerNav.id = 'vtopHeader';
+      headerNav.getBoundingClientRect = () =>
+        ({ left: 0, right: 1200, width: 1200, height: 66, top: 0, bottom: 66, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+      document.body.prepend(headerNav);
+      document.body.style.paddingTop = '50px';
+      syncSidePanelClearance(document);
+      expect(document.body.style.paddingTop).toBe('66px');
     } finally {
+      document.head.innerHTML = '';
+      document.body.innerHTML = '';
+      document.body.style.paddingTop = '';
+    }
+  });
+
+  it('enforces Light/Dark sidebar top-flush parity without hover-close race or dead zone', async () => {
+    vi.useFakeTimers();
+    try {
+      delete document.documentElement.dataset.vhSidebarHover;
+      document.head.innerHTML = '';
+      document.body.innerHTML = `
+        <nav id="vtopHeader" class="navbar fixed-top py-0"></nav>
+        <div class="hstack">
+          <div id="sidePanel">
+            <div class="btn-toolbar">
+              <div class="btn-group-vertical">
+                <div class="btn-group dropend" id="acadDrop">
+                  <button type="button" id="acadBtn" class="btn SideBarMenuBtn">A</button>
+                  <div class="dropdown-menu SideBarMenuDropDown" id="acadMenu">
+                    <a class="dropdown-item" href="#">Time Table</a>
+                  </div>
+                </div>
+                <button type="button" id="jsRailBtn" class="btn SideBarMenuBtn">B</button>
+                <div id="jsFlyout" style="display: none;">Custom Menu</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const origMatchMedia = window.matchMedia;
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes('hover: hover'),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })) as unknown as typeof window.matchMedia;
+
+      applyDarkMode(document, false);
+      const css =
+        document.querySelector('style[data-vtop-helper-style="dark"]')?.textContent ?? '';
+
+      // Shared Light & Dark geometry eliminates the 16px Light Mode top gap and keeps 52px rail + 66px header
+      expect(css).toMatch(/body:has\([^{]*#vtopHeader[^{]*\)[^{]*\{[^}]*padding-top:\s*66px !important;/s);
+      expect(css).toMatch(/(?:^|\n)nav#vtopHeader#vtopHeader\s*\{[^}]*height:\s*66px !important;/s);
+      expect(css).toMatch(/(?:^|\n)#sidePanel#sidePanel\s*\{[^}]*width:\s*52px !important;[^}]*margin-top:\s*0 !important;/s);
+
+      // 1) CSS-visible inline .dropdown-menu under .btn-group.dropend must NOT be double-clicked/toggled closed by bindSidebarHover
+      const acadDrop = document.getElementById('acadDrop') as HTMLElement;
+      const acadBtn = document.getElementById('acadBtn') as HTMLElement;
+      const acadMenu = document.getElementById('acadMenu') as HTMLElement;
+      const acadClickSpy = vi.fn();
+      acadBtn.addEventListener('click', acadClickSpy);
+      Object.defineProperty(acadMenu, 'offsetWidth', { value: 220, configurable: true });
+      Object.defineProperty(acadMenu, 'offsetHeight', { value: 180, configurable: true });
+      const origMatches = Element.prototype.matches;
+      const hoveredEls = new Set<Element>([acadDrop, acadBtn]);
+      const matchesSpy = vi
+        .spyOn(Element.prototype, 'matches')
+        .mockImplementation(function (this: Element, selector: string) {
+          if (selector === ':hover') {
+            return hoveredEls.has(this);
+          }
+          return origMatches.call(this, selector);
+        });
+
+      acadBtn.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(200);
+      expect(acadClickSpy).not.toHaveBeenCalled();
+
+      // 2) For a JS-controlled flyout outside/detached from the button, hovering opens it,
+      // crossing onto the flyout keeps it open, and leaving both triggers a ~150ms grace close
+      const jsBtn = document.getElementById('jsRailBtn') as HTMLElement;
+      const jsFlyout = document.getElementById('jsFlyout') as HTMLElement;
+      Object.defineProperty(jsBtn, 'offsetWidth', { value: 40, configurable: true });
+      Object.defineProperty(jsBtn, 'offsetHeight', { value: 40, configurable: true });
+      let flyoutOpen = false;
+      jsBtn.addEventListener('click', () => {
+        flyoutOpen = !flyoutOpen;
+        jsFlyout.style.display = flyoutOpen ? 'block' : 'none';
+        Object.defineProperty(jsFlyout, 'offsetWidth', {
+          value: flyoutOpen ? 220 : 0,
+          configurable: true,
+        });
+        Object.defineProperty(jsFlyout, 'offsetHeight', {
+          value: flyoutOpen ? 160 : 0,
+          configurable: true,
+        });
+      });
+
+      hoveredEls.clear();
+      hoveredEls.add(jsBtn);
+      jsBtn.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(200);
+      expect(flyoutOpen).toBe(true);
+      await vi.advanceTimersByTimeAsync(500);
+
+      // Moving pointer into the flyout panel: mouseout on jsBtn -> jsFlyout must keep it open!
+      hoveredEls.clear();
+      hoveredEls.add(jsFlyout);
+      jsBtn.dispatchEvent(
+        new MouseEvent('mouseout', { bubbles: true, relatedTarget: jsFlyout }),
+      );
+      await vi.advanceTimersByTimeAsync(200);
+      expect(flyoutOpen).toBe(true);
+
+      // Leaving flyout panel to main content waits ~150ms grace period before closing
+      hoveredEls.clear();
+      jsFlyout.dispatchEvent(
+        new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }),
+      );
+      await vi.advanceTimersByTimeAsync(80);
+      expect(flyoutOpen).toBe(true);
+      await vi.advanceTimersByTimeAsync(120);
+      expect(flyoutOpen).toBe(false);
+
+      matchesSpy.mockRestore();
+      window.matchMedia = origMatchMedia;
+    } finally {
+      vi.useRealTimers();
+      delete document.documentElement.dataset.vtopDark;
+      delete document.documentElement.dataset.vhSidebarHover;
+      document.head.innerHTML = '';
+      document.body.innerHTML = '';
+    }
+  });
+
+  it('clamps tall sidebar flyouts inside viewport without overlapping #vtopHeader', async () => {
+    vi.useFakeTimers();
+    try {
+      delete document.documentElement.dataset.vhSidebarHover;
+      document.head.innerHTML = '';
+      document.body.innerHTML = `
+        <nav id="vtopHeader" class="navbar fixed-top"></nav>
+        <div id="sidePanel">
+          <div class="btn-toolbar">
+            <div class="btn-group-vertical">
+              <div class="btn-group dropend" id="tallDrop">
+                <button type="button" id="tallBtn" class="btn SideBarMenuBtn">Acad</button>
+                <div class="dropdown-menu SideBarMenuDropDown" id="tallMenu">
+                  <a class="dropdown-item" href="#">ECS</a>
+                  <a class="dropdown-item" href="#">CAPSTONE</a>
+                  <a class="dropdown-item" href="#">SDP</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const origMatchMedia = window.matchMedia;
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes('hover: hover'),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })) as unknown as typeof window.matchMedia;
+
+      const origInnerHeight = window.innerHeight;
+      Object.defineProperty(window, 'innerHeight', { value: 600, configurable: true });
+
+      const nav = document.getElementById('vtopHeader') as HTMLElement;
+      nav.getBoundingClientRect = () =>
+        ({ top: 0, bottom: 66, left: 0, right: 1200, width: 1200, height: 66, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+
+      const tallBtn = document.getElementById('tallBtn') as HTMLElement;
+      const tallMenu = document.getElementById('tallMenu') as HTMLElement;
+      Object.defineProperty(tallMenu, 'offsetWidth', { value: 230, configurable: true });
+      Object.defineProperty(tallMenu, 'offsetHeight', { value: 420, configurable: true });
+      tallMenu.getBoundingClientRect = () => {
+        const shift = Number.parseFloat(tallMenu.style.getPropertyValue('--vh-flyout-shift') || '0') || 0;
+        const top = 300 + shift;
+        return {
+          top,
+          bottom: top + 420,
+          left: 62,
+          right: 292,
+          width: 230,
+          height: 420,
+          x: 62,
+          y: top,
+          toJSON: () => ({}),
+        } as DOMRect;
+      };
+
+      applyDarkMode(document, true);
+      tallBtn.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(50);
+
+      // bottom was 300 + 420 = 720, viewport limit is 600 - 12 = 588 => must shift up by 132px (new top = 168 >= 70, bottom = 588)
+      const shiftVal = Number.parseFloat(tallMenu.style.getPropertyValue('--vh-flyout-shift'));
+      expect(shiftVal).toBeLessThanOrEqual(-132);
+      expect(tallMenu.getBoundingClientRect().top).toBeGreaterThanOrEqual(70);
+      expect(tallMenu.getBoundingClientRect().bottom).toBeLessThanOrEqual(588);
+
+      Object.defineProperty(window, 'innerHeight', { value: origInnerHeight, configurable: true });
+      window.matchMedia = origMatchMedia;
+    } finally {
+      vi.useRealTimers();
+      delete document.documentElement.dataset.vtopDark;
+      delete document.documentElement.dataset.vhSidebarHover;
+      document.head.innerHTML = '';
+      document.body.innerHTML = '';
+    }
+  });
+
+  it('styles SweetAlert v1/v2 & soft alerts in Dark Mode, sanitizes DYOD pastel boxes, fixes Academic Regulation PDF stacking, and brings sleek parity to Light Mode', () => {
+    document.head.innerHTML = '';
+    document.body.innerHTML = `
+      <div id="core-container">
+        <div id="b5-pagewrapper">
+          <style>
+            #core-container #b5-pagewrapper .dyod-warn-ajax { background-color: rgb(255, 243, 205) !important; color: #664d03 !important; }
+            #core-container #b5-pagewrapper .dyod-muted-ajax { background-color: rgb(248, 249, 250) !important; color: #495057 !important; }
+          </style>
+          <div id="dyodWarnInline" style="background-color: rgb(255, 243, 205); color: #664d03;">DYOD inline notice</div>
+          <div id="dyodWarn" class="dyod-warn-ajax">DYOD registration opens soon</div>
+          <div id="dyodMuted" class="dyod-muted-ajax">No HONOURS/DYOD programs offered</div>
+          <div id="academicSection">
+            <div class="row" id="regRow">
+              <div class="col-md-4"><button type="button" class="btn btn-primary">Click here To Open Academic Regulation</button></div>
+              <div class="col-md-8"><embed id="regEmbed" type="application/pdf" src="" /></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="swal2-container">
+        <div class="swal2-popup">
+          <h2 class="swal2-title">Notice</h2>
+          <div class="swal2-html-container">
+            <span style="background-color: rgb(224, 247, 250); color: #111111;">Session updated</span>
+            <div class="swal-ajax-box" style="background-color: rgb(224, 247, 250); color: #111111;">Details</div>
+            <div class="swal-ajax-darktext" style="color: #222222;">Footnote</div>
+          </div>
+          <button class="swal2-confirm">OK</button>
+        </div>
+      </div>
+      <div class="sweet-alert visible">
+        <h2 style="background-color: rgb(209, 250, 229); color: #155724;">No Records Found</h2>
+        <p style="background-color: rgb(212, 237, 218);"><span style="background-color: rgb(209, 250, 229); color: #065f46;">Grades have been published</span></p>
+        <section class="swal-custom-mint" style="background-color: rgb(209, 250, 229); color: #064e3b;">Custom highlight strip</section>
+        <div class="sa-button-container">
+          <div class="sa-confirm-button-container">
+            <button class="confirm" style="background-color: rgb(140, 212, 245);">OK</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    try {
+      applyDarkMode(document, true);
+      const css =
+        document.querySelector('style[data-vtop-helper-style="dark"]')?.textContent ?? '';
+
+      // 1) SweetAlert v1 & v2, mint highlight removal, #2563eb OK button & soft alerts
+      expect(css).toContain('.sweet-alert h2');
+      expect(css).toContain('.sweet-alert p');
+      expect(css).toContain('.sweet-alert span');
+      expect(css).toContain('.swal-title');
+      expect(css).toContain('.swal-text');
+      expect(css).toContain('.swal-modal');
+      expect(css).toContain('.swal2-popup');
+      expect(css).toContain('.swal-overlay');
+      expect(css).toContain('.swal2-container');
+      expect(css).toContain('.swal2-html-container');
+      expect(css).toContain('.swal2-confirm');
+      expect(css).toContain('background: transparent !important');
+      expect(css).toContain('#2563eb');
+      expect(css).toContain('.sa-icon');
+      expect(css).toContain('rgba(245, 158, 11, 0.14)');
+      expect(css).toContain('rgba(245, 158, 11, 0.34)');
+      expect(css).toContain('#fde68a');
+      expect(css).toContain('rgba(30, 41, 59, 0.72)');
+
+      // Collapsed sidebar clearance parity (68px = 52px rail + 16px gutter) across Light & Dark CSS
+      expect(css).toContain('padding-left: 68px !important;');
+      expect(css).toContain('#pageHolder');
+      expect(css).toContain('.main-content');
+      expect(css).toContain('.panel-body');
+
+      expect(document.getElementById('dyodWarn')?.getAttribute('data-vtop-dark-surface')).toBe('warning');
+      expect(document.getElementById('dyodMuted')?.getAttribute('data-vtop-dark-surface')).toBe('elevated');
+      const dyodInlineBg = getComputedStyle(document.getElementById('dyodWarnInline')!).backgroundColor;
+      expect(dyodInlineBg).toContain('0.14');
+
+      const swalSpan = document.querySelector('.swal2-html-container span')!;
+      expect(getComputedStyle(swalSpan).color.toLowerCase()).toBe('rgb(226, 232, 240)');
+      expect(getComputedStyle(swalSpan).backgroundColor).toMatch(/transparent|rgba\(0,\s*0,\s*0,\s*0\)/);
+      const swalBox = document.querySelector('.swal2-html-container .swal-ajax-box')!;
+      expect(getComputedStyle(swalBox).backgroundColor).toMatch(/transparent|rgba\(0,\s*0,\s*0,\s*0\)/);
+      expect(getComputedStyle(swalBox).color.toLowerCase()).toBe('rgb(226, 232, 240)');
+
+      const saTitle = document.querySelector('.sweet-alert h2')!;
+      const saParagraph = document.querySelector('.sweet-alert p')!;
+      const saSpan = document.querySelector('.sweet-alert p span')!;
+      const saConfirm = document.querySelector('.sweet-alert button.confirm')!;
+      expect(getComputedStyle(saTitle).backgroundColor).toMatch(/transparent|rgba\(0,\s*0,\s*0,\s*0\)/);
+      expect(getComputedStyle(saParagraph).backgroundColor).toMatch(/transparent|rgba\(0,\s*0,\s*0,\s*0\)/);
+      expect(getComputedStyle(saSpan).backgroundColor).toMatch(/transparent|rgba\(0,\s*0,\s*0,\s*0\)/);
+      expect(getComputedStyle(saSpan).color.toLowerCase()).toBe('rgb(226, 232, 240)');
+      expect(getComputedStyle(saConfirm).backgroundColor).toBe('rgb(37, 99, 235)');
+      expect(getComputedStyle(saConfirm).color).toBe('rgb(255, 255, 255)');
+      expect(getComputedStyle(document.querySelector('.swal-ajax-darktext')!).color.toLowerCase()).toBe('rgb(226, 232, 240)');
+      const swalCustomMint = document.querySelector('.sweet-alert .swal-custom-mint')!;
+      expect(swalCustomMint.getAttribute('data-vtop-dark-surface')).toBe('transparent');
+      expect(swalCustomMint.getAttribute('data-vtop-dark-text')).toBe('light');
+
+      // 2) Academic Regulation PDF stacking & uninitialized viewer hiding
+      expect(css).toContain('flex-direction: column !important;');
+      expect(css).toContain('embed[src=""]');
+      expect(css).toContain('iframe[src="about:blank"]');
+      expect(css).toContain('object:not([data])');
+      expect(css).toContain('min-height: 75vh !important;');
+
+      // 3) Full Light Mode sleek structural/table/tabs/buttons/DataTables parity & Credits Distribution centering
+      expect(css).toContain('html:not([data-vtop-dark="true"]) #core-container');
+      expect(css).toContain('#eff6ff');
+      expect(css).toContain('#e2e8f0');
+      expect(css).toContain('.nav-tabs');
+      expect(css).toContain('.fixedTableContainer');
+      expect(css).toContain('padding: 12px 14px !important;');
+    } finally {
+      delete document.documentElement.dataset.vtopDark;
+      document.head.innerHTML = '';
+      document.body.innerHTML = '';
+    }
+  });
+
+  it('preserves SweetAlert error/success icon bars, un-traps nested modals above backdrop, fixes Credits Distribution stacking, themes ECS cream banner & processing overlays, and wraps Timetable status', async () => {
+    document.head.innerHTML = '';
+    document.body.innerHTML = `
+      <nav id="vtopHeader"></nav>
+      <div id="core-container">
+        <div id="page-wrapper">
+          <div class="card" id="attCard">
+            <div class="card-body" id="attCardBody">
+              <div class="modal fade" id="attDetailModal" tabindex="-1">
+                <div class="modal-dialog"><div class="modal-content"><div class="modal-body">Details</div></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" id="creditsCard">
+            <div class="card-header">CREDITS DISTRIBUTION</div>
+            <div class="card-body" id="creditsBody">
+              <div class="row" id="creditsRow">
+                <h4>CREDITS DISTRIBUTION</h4>
+                <div class="fixedTableContainer" id="creditsTableWrap">
+                  <table class="table"><tbody><tr><td>PC</td><td>60</td></tr></tbody></table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="ecsBanner" style="background-color: #fffbeb; color: #1e293b;">
+            <span class="badge">1</span> HOW TO REGISTER: Click Select Guide -> Save
+          </div>
+          <div id="ecsGradientBanner" style="background: linear-gradient(135deg, #fefce8, #fff8e1); color: #334155;">
+            Step 2: Add Team Members
+          </div>
+
+          <div class="table-responsive">
+            <table class="tt-table">
+              <thead><tr><th>Sl</th><th>Status</th></tr></thead>
+              <tbody><tr><td>1</td><td><span>Registered, Invoice Generated, Approved by Academics and Faculty</span></td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="sweet-alert visible">
+        <div class="sa-icon sa-error">
+          <span class="sa-x-mark">
+            <span class="sa-line sa-left"></span>
+            <span class="sa-line sa-right"></span>
+          </span>
+        </div>
+        <div class="sa-icon sa-success">
+          <span class="sa-line sa-tip"></span>
+          <span class="sa-line sa-long"></span>
+          <div class="sa-fix"></div>
+        </div>
+        <div class="sa-icon sa-warning">
+          <span class="sa-body"></span>
+          <span class="sa-dot"></span>
+        </div>
+        <h2>Error</h2>
+        <p>Already registered</p>
+      </div>
+      <div class="swal-icon--error"><span class="swal-icon--error__line"></span></div>
+      <div class="swal2-icon swal2-error"><span class="swal2-x-mark"><span class="swal2-x-mark-line-left"></span><span class="swal2-x-mark-line-right"></span></span></div>
+
+      <div class="blockUI blockOverlay"></div>
+      <div class="blockUI blockMsg blockPage" style="background-color: rgb(255, 255, 255); color: rgb(0, 0, 0);">Please wait...</div>
+      <div class="dataTables_processing" style="background-color: #ffffff; color: #111111;">Processing...</div>
+      <div id="customProcOverlay" style="position: fixed; background-color: rgb(255, 255, 255); color: #222222;">Processing request...</div>
+      <div class="modal-backdrop show"></div>
+    `;
+
+    try {
+      applyDarkMode(document, true);
+      const css =
+        document.querySelector('style[data-vtop-helper-style="dark"]')?.textContent ?? '';
+
+      // 1) SweetAlert icon bars keep solid accent colors while text nodes stay transparent
+      expect(getComputedStyle(document.querySelector('.sa-icon.sa-error .sa-left')!).backgroundColor).toBe('rgb(248, 113, 113)');
+      expect(getComputedStyle(document.querySelector('.swal-icon--error__line')!).backgroundColor).toBe('rgb(248, 113, 113)');
+      expect(getComputedStyle(document.querySelector('.swal2-x-mark-line-left')!).backgroundColor).toBe('rgb(248, 113, 113)');
+      expect(getComputedStyle(document.querySelector('.sa-icon.sa-success .sa-tip')!).backgroundColor).toBe('rgb(74, 222, 128)');
+      expect(getComputedStyle(document.querySelector('.sa-icon.sa-success .sa-fix')!).backgroundColor).toBe('rgb(15, 23, 42)');
+      expect(getComputedStyle(document.querySelector('.sa-icon.sa-warning .sa-dot')!).backgroundColor).toBe('rgb(251, 191, 36)');
+      expect(getComputedStyle(document.querySelector('.sweet-alert h2')!).backgroundColor).toMatch(/transparent|rgba\(0,\s*0,\s*0,\s*0\)/);
+      expect(getComputedStyle(document.querySelector('.sweet-alert p')!).backgroundColor).toMatch(/transparent|rgba\(0,\s*0,\s*0,\s*0\)/);
+
+      // 2) Modal stacking: .card/.card-body have no backdrop-filter/transform trapping child modals,
+      // and opening a nested .modal.show hoists it directly under body above .modal-backdrop
+      const attCard = document.getElementById('attCard')!;
+      expect(getComputedStyle(attCard).getPropertyValue('backdrop-filter')).toMatch(/^(none|)$/);
+      expect(css).toContain('z-index: 1060 !important;');
+      expect(css).toContain('padding-top: 72px !important;');
+      const modal = document.getElementById('attDetailModal')!;
+      modal.classList.add('show');
+      modal.style.display = 'block';
+      await new Promise((r) => setTimeout(r, 20));
+      expect(modal.parentElement).toBe(document.body);
+
+      // 3) Credits Distribution stacks vertically without horizontal flex displacement on the table
+      const creditsBody = document.getElementById('creditsBody')!;
+      const creditsRow = document.getElementById('creditsRow')!;
+      expect(getComputedStyle(creditsBody).display).toBe('block');
+      expect(getComputedStyle(creditsRow).flexDirection).toBe('column');
+      expect(getComputedStyle(document.getElementById('creditsTableWrap')!).width).toBe('100%');
+
+      // 4) ECS cream / ivory / gradient banner turns to dark slate in Dark Mode
+      const ecsBanner = document.getElementById('ecsBanner')!;
+      const ecsGrad = document.getElementById('ecsGradientBanner')!;
+      expect(ecsBanner.getAttribute('data-vtop-dark-surface')).toBe('banner');
+      expect(ecsGrad.getAttribute('data-vtop-dark-surface')).toBe('banner');
+      expect(css).toContain('rgba(30, 41, 59, 0.85)');
+
+      // 5) Timetable registration status cell wraps instead of clipping
+      const statusCell = document.querySelector('table.tt-table tbody td:last-child')!;
+      const statusSpan = statusCell.querySelector('span')!;
+      expect(getComputedStyle(statusCell).whiteSpace).toBe('normal');
+      expect(getComputedStyle(statusSpan).whiteSpace).toBe('normal');
+      expect(getComputedStyle(statusSpan).overflowWrap).toBe('break-word');
+
+      // 6) Processing / loading overlays render obsidian dark in Dark Mode and clean white in Light Mode
+      const blockMsg = document.querySelector('.blockUI.blockMsg')!;
+      const dtProc = document.querySelector('.dataTables_processing')!;
+      const customProc = document.getElementById('customProcOverlay')!;
+      expect(getComputedStyle(blockMsg).color).toBe('rgb(226, 232, 240)');
+      expect(getComputedStyle(dtProc).color).toBe('rgb(226, 232, 240)');
+      expect(customProc.getAttribute('data-vtop-dark-surface')).toBe('loader');
+      expect(css).toContain('.blockUI.blockMsg');
+      expect(css).toContain('.dataTables_processing');
+
+      applyDarkMode(document, false);
+      expect(getComputedStyle(dtProc).backgroundColor).toBe('rgb(255, 255, 255)');
+      expect(document.querySelector('[data-vtop-dark-surface]')).toBeNull();
+    } finally {
+      delete document.documentElement.dataset.vtopDark;
+      document.head.innerHTML = '';
+      document.body.innerHTML = '';
+    }
+  });
+
+  it('prevents .bootstrap3-iso float/flex .row collapse on CREDITS DISTRIBUTION and excludes its form#studentGradeView from CGPA Calc', async () => {
+    document.head.innerHTML = '';
+    document.body.innerHTML = `
+      <nav id="vtopHeader"></nav>
+      <div id="core-container">
+        <div id="b3wrapper">
+          <div id="page-wrapper" class="bootstrap3-iso">
+            <div class="box box-info">
+              <div class="box-header"><h3 class="box-title">CREDITS DISTRIBUTION</h3></div>
+              <div class="box-body" id="outerBoxBody">
+                <form id="studentGradeView">
+                  <div class="col-md-12">
+                    <div id="creditsParentDiv">
+                      <div style="float: left;">Category Header</div>
+                      <div class="row" id="bs3CreditsRow">
+                        <div class="col-md-12" id="bs3ColOuter">
+                          <div class="col-md-12" id="bs3ColInner">
+                            <div class="box-body table-responsive" id="bs3NestedTableBox">
+                              <table class="table table-hover table-bordered" id="bs3CreditsTable">
+                                <thead><tr><th>Distribution Type</th><th>Credits Required</th><th>Earned</th></tr></thead>
+                                <tbody><tr><td>Foundation Core</td><td>40</td><td>24</td></tr></tbody>
+                              </table>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    try {
+      for (const darkEnabled of [true, false]) {
+        applyDarkMode(document, darkEnabled);
+        ensureBaseLayoutFix(document);
+        const css =
+          document.querySelector('style[data-vtop-helper-style="dark"]')?.textContent ?? '';
+
+        expect(css).toContain('.bootstrap3-iso .row');
+        expect(css).toContain('clear: both !important;');
+        expect(css).toContain('#page-wrapper.bootstrap3-iso .col-md-12');
+
+        const row = document.getElementById('bs3CreditsRow')!;
+        const colOuter = document.getElementById('bs3ColOuter')!;
+        const form = document.getElementById('studentGradeView')!;
+        const nestedTableBox = document.getElementById('bs3NestedTableBox')!;
+        const creditsTable = document.getElementById('bs3CreditsTable')!;
+
+        expect(getComputedStyle(row).display).toBe('block');
+        expect(getComputedStyle(row).clear).toBe('both');
+        expect(getComputedStyle(row).width).toBe('100%');
+        expect(getComputedStyle(colOuter).width).toBe('100%');
+        expect(getComputedStyle(form).display).toBe('flow-root');
+        expect(getComputedStyle(nestedTableBox).boxShadow).toBe('none');
+        expect(getComputedStyle(nestedTableBox).width).toBe('100%');
+        expect(getComputedStyle(creditsTable).width).toBe('100%');
+      }
+
+      // CREDITS DISTRIBUTION reuses form#studentGradeView but MUST NOT trigger CGPA calculator
+      expect(vitapAdapter.detectPage(document)).toBe('dashboard');
+      const ctx = new ContentScriptContext('test-credits-dist-bs3');
+      const cgpaHandle = await mountCgpaCalcUi(ctx, document, DEFAULT_SETTINGS);
+      expect(cgpaHandle).toBeNull();
+      expect(document.querySelector('vtop-helper-cgpa-calc')).toBeNull();
+      ctx.notifyInvalidated();
+    } finally {
+      delete document.documentElement.dataset.vtopDark;
       document.head.innerHTML = '';
       document.body.innerHTML = '';
     }
@@ -653,6 +1249,7 @@ describe('privacy mode foundation', () => {
   it('enforces Light Mode parity on Outing pages (no forced dark when OFF), tags data-vh-weekend-table cleanly without empty form card, and styles login reCAPTCHA/addons/autofill', async () => {
     vi.useFakeTimers();
     try {
+      delete document.documentElement.dataset.vhSidebarHover;
       document.head.innerHTML = '';
       document.body.innerHTML = `
         <form id="logoutForm1" action="/vtop/logout"></form>

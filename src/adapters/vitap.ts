@@ -155,6 +155,76 @@ const STRONG_LOGGED_IN_PROOF_SELECTOR =
   '#authorizedIDX, #logoutForm1, form[action*="/vtop/logout" i], #authorizedID, #navbarDropdown, #expandedSideBar, #sidePanel';
 const LOGIN_OR_PRELOGIN_PATH_RE =
   /^\/vtop\/(?:login|open\/page|prelogin\/setup)\/?$/i;
+const CREDITS_OR_CURRICULUM_TEXT_RE =
+  /\b(?:my\s+)?credits?\s+distribution\b|\b(?:my\s+)?curriculum\b|\bprogramme\s+curriculum\b/i;
+const GRADE_PAGE_TEXT_RE =
+  /\b(?:student\s+)?grade\s*(?:history|view)\b|\bcgpa\s+details\b|\bexam\s+grade\b/i;
+
+/**
+ * Return true when the active VTOP view is Credits Distribution or My Curriculum
+ * (even when VTOP reuses #studentGradeView), so the CGPA calculator stays strictly
+ * restricted to Grades and Grade History.
+ */
+export function isCreditsOrCurriculumPage(doc: Document): boolean {
+  const scope: ParentNode =
+    safeQuery(doc, VITAP_SELECTORS.contentRootSelector) ?? doc;
+
+  if (
+    safeQuery(
+      scope,
+      '#studentCreditDistribution, #studentCreditsDistribution, #studentCurriculum, #curriculumView, form[action*="CreditDistribution" i], form[action*="Curriculum" i], [data-url*="CreditDistribution" i], [data-url*="Curriculum" i]',
+    ) !== null
+  ) {
+    return true;
+  }
+
+  let hasExcludedHeading = false;
+  let hasGradeHeading = false;
+  for (const el of scope.querySelectorAll(
+    'h1, h2, h3, h4, .box-title, .box-header, .card-title, .card-header, legend',
+  )) {
+    const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+    if (!text) {
+      continue;
+    }
+    if (CREDITS_OR_CURRICULUM_TEXT_RE.test(text)) {
+      hasExcludedHeading = true;
+    }
+    if (GRADE_PAGE_TEXT_RE.test(text)) {
+      hasGradeHeading = true;
+    }
+  }
+
+  if (hasExcludedHeading && !hasGradeHeading) {
+    return true;
+  }
+
+  const gradeView = safeQuery(scope, '#studentGradeView, #studentGradeHistory');
+  if (gradeView && !hasGradeHeading) {
+    const action = (gradeView.getAttribute('action') ?? '').trim();
+    if (/credit.?distribution|curriculum/i.test(action)) {
+      return true;
+    }
+    const headers = [...gradeView.querySelectorAll('th, tr.tableHeader td, thead td')]
+      .map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim())
+      .join(' | ');
+    const looksLikeCurriculumOrCreditsTable =
+      /\b(?:course\s+category|credit\s+distribution|distribution\s+type|credits?\s+required|programme\s+core|program\s+core|programme\s+elective)\b/i.test(
+        headers,
+      ) &&
+      !/\bcgpa\b|\beffective\s+grades\b|\bgrade\s+point\b/i.test(headers);
+    if (looksLikeCurriculumOrCreditsTable && !gradeView.querySelector('#semesterSubId')) {
+      return true;
+    }
+  }
+
+  const path = doc.location?.pathname ?? doc.defaultView?.location?.pathname ?? '';
+  if (/credit.?distribution|curriculum/i.test(path) && !hasGradeHeading) {
+    return true;
+  }
+
+  return false;
+}
 
 /** Build a VTOP DOM adapter bound to an explicit selector map (defaults to verified VITAP_SELECTORS). */
 export function createVitapAdapter(
@@ -191,9 +261,14 @@ export function createVitapAdapter(
       return 'login';
     }
     const scope: ParentNode = getContentRoot(doc) ?? doc;
+    const excludeCgpaPages =
+      selectors === VITAP_SELECTORS && isCreditsOrCurriculumPage(doc);
     for (const [kind, marker] of Object.entries(selectors.pageMarkers) as Array<
       [keyof VitapSelectorMap['pageMarkers'], string | null]
     >) {
+      if (kind === 'grade-history' && excludeCgpaPages) {
+        continue;
+      }
       if (safeQuery(scope, marker)) {
         return kind;
       }

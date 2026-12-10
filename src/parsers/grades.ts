@@ -1,3 +1,4 @@
+import { isCreditsOrCurriculumPage } from '../adapters/vitap';
 import {
   gradeToPoints,
   type VitGradeLetter,
@@ -237,6 +238,9 @@ function parseCourses(root: ParentNode): ParsedGradeCourse[] {
  * for CGPA, credits, and completed courses.
  */
 export function parseGradeHistory(doc: Document): ParseGradeHistoryResult {
+  if (isCreditsOrCurriculumPage(doc)) {
+    return { ok: false, reason: 'grade-history-not-found' };
+  }
   const form = doc.querySelector('#studentGradeView');
   const mainSection =
     doc.querySelector('#main-section') ??

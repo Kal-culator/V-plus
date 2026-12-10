@@ -7,6 +7,7 @@ import {
   setCachedTimetable,
 } from '../../src/core/storage/client';
 import { DEFAULT_SETTINGS } from '../../src/core/storage/schema';
+import { vitapAdapter } from '../../src/adapters/vitap';
 import {
   CgpaCalcPanel,
   mountCgpaCalcUi,
@@ -244,6 +245,85 @@ describe('CGPA & Target CGPA Planner Shadow DOM UI', () => {
 
     handle?.unmount();
     ctx.notifyInvalidated();
+    document.body.innerHTML = '';
+  });
+
+  it('restricts detectPage and CGPA Calculator strictly to Grades and Grade History, never mounting on Credits Distribution or My Curriculum', async () => {
+    // 1) My Credits Distribution (even if VTOP reuses #studentGradeView or .box)
+    document.body.innerHTML = `
+      <nav id="vtopHeader"></nav>
+      <div id="core-container">
+        <div id="main-section">
+          <div class="box box-info">
+            <div class="box-header"><h3 class="box-title">My Credits Distribution</h3></div>
+            <div class="box-body">
+              <form id="studentGradeView" action="/vtop/academics/common/StudentCreditDistribution">
+                <div class="fixedTableContainer">
+                  <table class="customTable">
+                    <thead><tr class="tableHeader"><th>Course Category</th><th>Credits Required</th><th>Credits Earned</th></tr></thead>
+                    <tbody><tr><td>Programme Core (PC)</td><td>60</td><td>24</td></tr></tbody>
+                  </table>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    expect(vitapAdapter.detectPage(document)).toBe('dashboard');
+    const ctxCredits = new ContentScriptContext('test-cgpa-credits-dist');
+    const creditsHandle = await mountCgpaCalcUi(ctxCredits, document, DEFAULT_SETTINGS);
+    expect(creditsHandle).toBeNull();
+    expect(document.querySelector('vtop-helper-cgpa-calc')).toBeNull();
+    ctxCredits.notifyInvalidated();
+
+    // 2) My Curriculum (tabs like Programme Core / Programme Elective)
+    document.body.innerHTML = `
+      <nav id="vtopHeader"></nav>
+      <div id="core-container">
+        <div id="main-section">
+          <div class="card">
+            <div class="card-header"><h4 class="card-title">My Curriculum</h4></div>
+            <div class="card-body">
+              <ul class="nav nav-tabs">
+                <li class="nav-item"><a class="nav-link active" href="#">Programme Core</a></li>
+                <li class="nav-item"><a class="nav-link" href="#">Programme Elective</a></li>
+              </ul>
+              <div id="studentGradeView">
+                <table class="table"><thead><tr><th>Category</th><th>Credits Required</th></tr></thead></table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    expect(vitapAdapter.detectPage(document)).toBe('dashboard');
+    const ctxCurr = new ContentScriptContext('test-cgpa-curriculum');
+    const currHandle = await mountCgpaCalcUi(ctxCurr, document, DEFAULT_SETTINGS);
+    expect(currHandle).toBeNull();
+    expect(document.querySelector('vtop-helper-cgpa-calc')).toBeNull();
+    ctxCurr.notifyInvalidated();
+
+    // 3) Real Grade History and Grades still detect as 'grade-history' and mount cleanly
+    document.body.innerHTML = `<div id="core-container">${gradeHistoryHtml}</div>`;
+    expect(vitapAdapter.detectPage(document)).toBe('grade-history');
+
+    document.body.innerHTML = `
+      <div id="core-container">
+        <div id="main-section">
+          <form id="studentGradeView">
+            <select id="semesterSubId"><option value="">-- Choose Semester --</option></select>
+          </form>
+        </div>
+      </div>
+    `;
+    expect(vitapAdapter.detectPage(document)).toBe('grade-history');
+    const ctxGrades = new ContentScriptContext('test-cgpa-real-grades');
+    const gradesHandle = await mountCgpaCalcUi(ctxGrades, document, DEFAULT_SETTINGS);
+    expect(gradesHandle).not.toBeNull();
+    expect(document.querySelector('vtop-helper-cgpa-calc')).not.toBeNull();
+    gradesHandle?.unmount();
+    ctxGrades.notifyInvalidated();
     document.body.innerHTML = '';
   });
 });
